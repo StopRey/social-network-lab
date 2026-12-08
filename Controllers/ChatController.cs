@@ -78,11 +78,6 @@ public class ChatController : Controller
             return View("NoAccess", group);
         }
 
-        var memberIds = group.Memberships.Select(m => m.UserId).ToList();
-        var linked = await _context.Users
-            .Where(a => a.ProfileId != null && memberIds.Contains(a.ProfileId.Value))
-            .Select(a => a.ProfileId!.Value)
-            .ToListAsync();
 
         return View(new ChatPageViewModel
         {
@@ -94,8 +89,7 @@ public class ChatController : Controller
                 {
                     ProfileId = m.UserId,
                     Name = m.User.FullName,
-                    Role = m.Role,
-                    HasAccount = linked.Contains(m.UserId)
+                    Role = m.Role
                 })
                 .ToList(),
             History = await _chat.GetHistoryAsync(group.Id, me.Id),

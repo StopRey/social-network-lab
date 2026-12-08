@@ -2,13 +2,18 @@
 @model IEnumerable<Group>
 @{
     ViewData["Title"] = "Groups";
+    var managed = (HashSet<int>)ViewBag.Managed;
 }
 
 <div class="page-header">
     <h1>Groups</h1>
-    @if (Context.User.Identity?.IsAuthenticated == true)
+    @if ((bool)ViewBag.CanCreate)
     {
-    <a class="btn btn-primary" asp-action="Create">@(Context.Session.HasDraft(DraftKeys.Group(null)) ? "Continue new group (draft)" : "New group")</a>
+        <a class="btn btn-primary" asp-action="Create">@(Context.Session.HasDraft(DraftKeys.Group(null)) ? "Continue new group (draft)" : "New group")</a>
+    }
+    else if (Context.User.Identity?.IsAuthenticated == true)
+    {
+        <a class="btn btn-outline-secondary" asp-controller="Users" asp-action="Create">Create your profile to found groups</a>
     }
     else
     {
@@ -56,7 +61,7 @@
                 <td>
                     <div class="actions">
                         <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@group.Id">Details</a>
-                        @if (Context.User.Identity?.IsAuthenticated == true)
+                        @if (managed.Contains(group.Id))
                         {
                             <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@group.Id">Edit</a>
                             <a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@group.Id">Delete</a>

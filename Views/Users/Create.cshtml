@@ -1,16 +1,32 @@
 @model User
 @{
-    ViewData["Title"] = "New user";
+    var forMe = ViewBag.ForMe == true;
+    ViewData["Title"] = forMe ? "Create my profile" : "New user";
     ViewData["DraftId"] = null;
 }
 
 <div class="page-header">
-    <h1>New user</h1>
+    <h1>@ViewData["Title"]</h1>
 </div>
+@if (forMe)
+{
+    <p class="muted">Your account has no social network profile yet. Fill it in to appear in the list of users, join groups and use group chats.</p>
+}
 <partial name="_DraftStatus" />
 <div class="panel form-sheet">
     <form asp-action="Create" data-autosave-url="@Url.Action("AutoSave")">
         <partial name="_UserForm" />
+        @if (!forMe)
+        {
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <label for="password" class="form-label">Password for signing in</label>
+                    <input id="password" name="password" type="password" class="form-control" autocomplete="new-password" />
+                    @Html.ValidationMessage("password", new { @class = "text-danger" })
+                    <div class="form-text">The person signs in with the email above and this password (at least 6 characters, a lowercase letter and a digit). It is never kept in a draft.</div>
+                </div>
+            </div>
+        }
         <partial name="_DraftActions" />
     </form>
 </div>

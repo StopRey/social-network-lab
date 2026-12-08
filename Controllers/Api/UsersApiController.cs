@@ -1,14 +1,17 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SocialNetwork.Infrastructure;
 using SocialNetwork.Models;
 using SocialNetwork.Models.Api;
 using SocialNetwork.Repositories;
+using SocialNetwork.Services;
 
 namespace SocialNetwork.Controllers.Api;
 
 /// <summary>
-/// REST API for user profiles. Reading is open to everyone; creating, changing and
-/// deleting needs a signed-in account (same rules as the MVC pages).
+/// REST API for users. A user is one person: a profile plus the account they sign in with
+/// (kept together by <see cref="PeopleService"/>). Reading is open to everyone. A signed-in
+/// user changes only their own profile; the site administrator adds, changes and deletes anyone.
 /// </summary>
 [ApiController]
 [Route("api/users")]
@@ -17,10 +20,14 @@ namespace SocialNetwork.Controllers.Api;
 public class UsersApiController : ControllerBase
 {
     private readonly IUserRepository _users;
+    private readonly AccessService _access;
+    private readonly PeopleService _people;
 
-    public UsersApiController(IUserRepository users)
+    public UsersApiController(IUserRepository users, AccessService access, PeopleService people)
     {
         _users = users;
+        _access = access;
+        _people = people;
     }
 
     /// <summary>Returns all users, optionally filtered by name, email or city.</summary>
@@ -43,36 +50,46 @@ public class UsersApiController : ControllerBase
         return user == null ? NotFoundProblem(id) : user.ToDetailsDto();
     }
 
-    /// <summary>Creates a user.</summary>
+    /// <summary>Adds a person: profile + account with the User role (site administrator only).</summary>
     [HttpPost]
-    [Authorize]
+    [Authorize(Roles = Roles.Admin)]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<UserDto>> Create(UserRequest request)
+    public async Task<ActionResult<UserDto>> Create(UserCreateRequest request)
     {
-        if (await _users.EmailTakenAsync(request.Email.Trim()))
+        if (await _people.EmailTakenAsync(request.Email))
         {
             return EmailConflict(request.Email);
         }
 
-        var user = new User { RegisteredAt = DateTime.Now };
+        var user = new User();
         request.ApplyTo(user);
-        await _users.AddAsync(user);
-        await _users.SaveChangesAsync();
+        var errors = await _people.CreateAsync(user, request.Password);
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+            {
+                ModelState.AddModelError(nameof(request.Password), error);
+            }
+
+            return ValidationProblem(ModelState);
+        }
 
         return CreatedAtAction(nameof(Get), new { id = user.Id }, user.ToDto());
     }
 
-    /// <summary>Replaces all editable fields of a user.</summary>
+    /// <summary>Replaces all editable fields of a user (own profile, or any profile for the site administrator).</summary>
     [HttpPut("{id:int}")]
     [Authorize]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UserDto>> Update(int id, UserRequest request)
@@ -83,34 +100,44 @@ public class UsersApiController : ControllerBase
             return NotFoundProblem(id);
         }
 
-        if (await _users.EmailTakenAsync(request.Email.Trim(), id))
+        if (!AccessService.CanEditProfile(await _access.CurrentAsync(), id))
+        {
+            return this.Denied("You can change only your own profile.");
+        }
+
+        if (await _people.EmailTakenAsync(request.Email, id))
         {
             return EmailConflict(request.Email);
         }
 
         request.ApplyTo(user);
         await _users.SaveChangesAsync();
+        await _people.SyncAccountAsync(user); // the login email and name follow the profile
 
         var updated = await _users.GetWithGroupsAsync(id);
         return updated!.ToDto();
     }
 
-    /// <summary>Deletes a user together with all of the user's memberships.</summary>
+    /// <summary>Deletes a person: account, profile, memberships and messages (site administrator only, not yourself).</summary>
     [HttpDelete("{id:int}")]
-    [Authorize]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
-        var user = await _users.FindAsync(id);
-        if (user == null)
+        if (!await _users.ExistsAsync(id))
         {
             return NotFoundProblem(id);
         }
 
-        _users.Remove(user);
-        await _users.SaveChangesAsync();
+        if (!AccessService.CanDeleteProfile(await _access.CurrentAsync(), id))
+        {
+            return this.Denied("You cannot delete yourself.");
+        }
+
+        await _people.DeleteAsync(id);
         return NoContent();
     }
 

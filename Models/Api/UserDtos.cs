@@ -68,3 +68,13 @@ public class UserRequest
     [StringLength(500, ErrorMessage = "Bio cannot be longer than 500 characters")]
     public string? Bio { get; set; }
 }
+
+/// <summary>Data for adding a new person: the profile plus the password of their account.</summary>
+public class UserCreateRequest : UserRequest
+{
+    /// <summary>The person signs in with the email and this password.</summary>
+    /// <example>iryna2026</example>
+    [Required(ErrorMessage = "Enter a password")]
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters long")]
+    public string Password { get; set; } = string.Empty;
+}

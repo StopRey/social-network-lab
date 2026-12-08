@@ -8,7 +8,8 @@
 </div>
 <div class="panel form-sheet">
     <p>Delete <strong>@Model.FullName</strong> (@Model.Email)?</p>
-    <p class="muted">Group memberships will be removed as well: @Model.Memberships.Count.</p>
+    <p class="muted">The person is deleted completely: their account (they can no longer sign in as @Model.Email),
+        group memberships (@Model.Memberships.Count) and chat messages.</p>
     <form asp-action="Delete">
         <input type="hidden" asp-for="Id" />
         <div class="form-actions">

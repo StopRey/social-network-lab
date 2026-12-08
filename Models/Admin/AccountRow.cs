@@ -15,6 +15,8 @@ public class AccountRow
 
     public string? ProfileName { get; set; }
 
+    public int? ProfileId { get; set; }
+
     public bool IsLocked { get; set; }
 
     public bool IsCurrentUser { get; set; }

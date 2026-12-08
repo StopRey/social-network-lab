@@ -3,12 +3,14 @@ using Microsoft.AspNetCore.Mvc;
 using SocialNetwork.Models;
 using SocialNetwork.Models.Api;
 using SocialNetwork.Repositories;
+using SocialNetwork.Services;
 
 namespace SocialNetwork.Controllers.Api;
 
 /// <summary>
-/// REST API for groups. Reading is open to everyone; creating, changing and
-/// deleting needs a signed-in account.
+/// REST API for groups. Reading is open to everyone. A user with a profile creates groups
+/// and becomes their Administrator; only group Administrators (or the site administrator)
+/// change and delete a group.
 /// </summary>
 [ApiController]
 [Route("api/groups")]
@@ -17,10 +19,12 @@ namespace SocialNetwork.Controllers.Api;
 public class GroupsApiController : ControllerBase
 {
     private readonly IGroupRepository _groups;
+    private readonly AccessService _access;
 
-    public GroupsApiController(IGroupRepository groups)
+    public GroupsApiController(IGroupRepository groups, AccessService access)
     {
         _groups = groups;
+        _access = access;
     }
 
     /// <summary>Returns all groups, optionally filtered by text and category.</summary>
@@ -44,30 +48,49 @@ public class GroupsApiController : ControllerBase
         return group == null ? NotFoundProblem(id) : group.ToDetailsDto();
     }
 
-    /// <summary>Creates a group.</summary>
+    /// <summary>Creates a group; the signed-in user becomes its Administrator.</summary>
     [HttpPost]
     [Authorize]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<GroupDto>> Create(GroupRequest request)
     {
+        var me = await _access.CurrentAsync();
+        if (!AccessService.CanCreateGroup(me))
+        {
+            return this.Denied("Create your profile first: groups are founded by profiles.");
+        }
+
         var group = new Group { CreatedAt = DateTime.Now };
         request.ApplyTo(group);
+        if (me.ProfileId != null)
+        {
+            group.Memberships.Add(new Membership
+            {
+                UserId = me.ProfileId.Value,
+                Role = AccessService.GroupAdministrator,
+                JoinedAt = group.CreatedAt,
+                Note = "Group founder"
+            });
+        }
+
         await _groups.AddAsync(group);
         await _groups.SaveChangesAsync();
 
         return CreatedAtAction(nameof(Get), new { id = group.Id }, group.ToDto());
     }
 
-    /// <summary>Replaces all editable fields of a group.</summary>
+    /// <summary>Replaces all editable fields of a group (group Administrator or site administrator).</summary>
     [HttpPut("{id:int}")]
     [Authorize]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GroupDto>> Update(int id, GroupRequest request)
     {
@@ -77,6 +100,11 @@ public class GroupsApiController : ControllerBase
             return NotFoundProblem(id);
         }
 
+        if (!await _access.CanManageGroupAsync(await _access.CurrentAsync(), id))
+        {
+            return this.Denied("Only administrators of this group can change it.");
+        }
+
         request.ApplyTo(group);
         await _groups.SaveChangesAsync();
 
@@ -84,11 +112,12 @@ public class GroupsApiController : ControllerBase
         return updated!.ToDto();
     }
 
-    /// <summary>Deletes a group together with its memberships and chat.</summary>
+    /// <summary>Deletes a group together with its memberships and chat (group Administrator or site administrator).</summary>
     [HttpDelete("{id:int}")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
@@ -96,6 +125,11 @@ public class GroupsApiController : ControllerBase
         if (group == null)
         {
             return NotFoundProblem(id);
+        }
+
+        if (!await _access.CanManageGroupAsync(await _access.CurrentAsync(), id))
+        {
+            return this.Denied("Only administrators of this group can delete it.");
         }
 
         _groups.Remove(group);

@@ -14,15 +14,14 @@
         <input type="hidden" asp-for="Id" />
         <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
         <div class="row g-3">
-            <div class="col-md-6">
-                <label asp-for="DisplayName" class="form-label"></label>
-                <input asp-for="DisplayName" class="form-control" />
-                <span asp-validation-for="DisplayName" class="text-danger"></span>
-            </div>
-            <div class="col-md-6">
-                <label asp-for="Email" class="form-label"></label>
-                <input asp-for="Email" class="form-control" />
-                <span asp-validation-for="Email" class="text-danger"></span>
+            <div class="col-12">
+                <p class="mb-0">
+                    <strong>@Model.DisplayName</strong> · signs in as <strong>@Model.Email</strong>
+                    @if (Model.ProfileId != null)
+                    {
+                        <span> · <a asp-controller="Users" asp-action="Edit" asp-route-id="@Model.ProfileId">Edit name and email in the profile</a></span>
+                    }
+                </p>
             </div>
             <div class="col-md-6">
                 <span class="form-label d-block">Roles</span>
@@ -39,14 +38,6 @@
                 {
                     <div class="form-text">This is your account: the Admin role cannot be removed.</div>
                 }
-            </div>
-            <div class="col-md-6">
-                <label asp-for="ProfileId" class="form-label"></label>
-                <select asp-for="ProfileId" class="form-select" asp-items="ViewBag.Profiles">
-                    <option value="">— not linked —</option>
-                </select>
-                <span asp-validation-for="ProfileId" class="text-danger"></span>
-                <div class="form-text">The account acts as this person in group chats.</div>
             </div>
             <div class="col-md-6">
                 <label asp-for="NewPassword" class="form-label"></label>

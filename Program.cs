@@ -3,13 +3,15 @@ using Microsoft.EntityFrameworkCore;
 using SocialNetwork.Data;
 using SocialNetwork.Hubs;
 using Microsoft.OpenApi;
+using SocialNetwork.Infrastructure;
 using SocialNetwork.Models;
 using SocialNetwork.Repositories;
 using SocialNetwork.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add<RequireProfileFilter>()); // every account must have a profile
 
 // Identity: individual accounts and roles stored in the project database (AppDbContext).
 builder.Services
@@ -82,6 +84,9 @@ builder.Services.AddSingleton<ChatPresenceTracker>();
 
 // REST API (lab 5): repositories over EF Core and Swagger UI for trying the endpoints.
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AccessService>(); // who may change what (MVC pages and REST API)
+builder.Services.AddScoped<PeopleService>(); // one person = account + profile, kept together
 builder.Services.AddScoped<IGroupRepository, GroupRepository>();
 builder.Services.AddScoped<IMembershipRepository, MembershipRepository>();
 builder.Services.AddProblemDetails();
@@ -94,7 +99,9 @@ builder.Services.AddSwaggerGen(options =>
         Version = "v1",
         Description = "CRUD operations for users, groups and memberships. "
             + "GET requests are public; POST, PUT and DELETE need a signed-in account "
-            + "(sign in on the site in the same browser, then use Swagger UI)."
+            + "(sign in on the site in the same browser, then use Swagger UI). "
+            + "A user changes only their own profile, founds groups and joins or leaves them; "
+            + "group Administrators and Moderators manage members; the Admin role may do everything."
     });
     options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, "SocialNetwork.xml"));
 });

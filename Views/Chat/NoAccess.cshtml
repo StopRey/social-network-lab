@@ -11,7 +11,7 @@
             The chat of <strong>@Model.Name</strong> is available only to members of this group.
             @if (!hasProfile)
             {
-                @:Your account is not linked to a social network profile yet; an administrator can link it in the admin panel.
+                @:You have no profile yet: <a asp-controller="Users" asp-action="Create">create it</a> and join the group.
             }
         </p>
         <a class="btn btn-primary" asp-controller="Groups" asp-action="Details" asp-route-id="@Model.Id">Back to the group</a>

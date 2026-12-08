@@ -1,11 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using SocialNetwork.Data;
 using SocialNetwork.Infrastructure;
 using SocialNetwork.Models;
 using SocialNetwork.Models.Account;
+using SocialNetwork.Services;
 
 namespace SocialNetwork.Controllers;
 
@@ -13,13 +12,14 @@ public class AccountController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
-    private readonly AppDbContext _context;
+    private readonly PeopleService _people;
 
-    public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, AppDbContext context)
+    public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager,
+        PeopleService people)
     {
         _userManager = userManager;
         _signInManager = signInManager;
-        _context = context;
+        _people = people;
     }
 
     [AllowAnonymous]
@@ -33,44 +33,44 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
+        model.Email = model.Email.Trim();
+
+        if (ModelState.IsValid && await _people.EmailTakenAsync(model.Email))
+        {
+            ModelState.AddModelError(nameof(model.Email), "A user with this email already exists.");
+        }
+
         if (!ModelState.IsValid)
         {
             return View(model);
         }
 
-        // A social network profile with the same email (and no account yet) becomes this account's profile.
-        var profileId = await _context.UserProfiles
-            .Where(p => p.Email == model.Email && !_context.Users.Any(a => a.ProfileId == p.Id))
-            .Select(p => (int?)p.Id)
-            .FirstOrDefaultAsync();
-
-        var account = new ApplicationUser
+        // One person = account (email + password) + profile (shown in the list of users).
+        var profile = new User
         {
-            UserName = model.Email,
+            FirstName = model.FirstName.Trim(),
+            LastName = model.LastName.Trim(),
             Email = model.Email,
-            DisplayName = model.DisplayName.Trim(),
-            RegisteredAt = DateTime.Now,
-            ProfileId = profileId
+            BirthDate = model.BirthDate!.Value.Date,
+            City = model.City.Trim()
         };
 
-        // UserManager hashes the password and saves the account to AspNetUsers.
-        var result = await _userManager.CreateAsync(account, model.Password);
-        if (!result.Succeeded)
+        var errors = await _people.CreateAsync(profile, model.Password, Roles.User);
+        if (errors.Count > 0)
         {
-            foreach (var error in result.Errors)
+            foreach (var error in errors)
             {
-                ModelState.AddModelError(string.Empty, error.Description);
+                ModelState.AddModelError(string.Empty, error);
             }
 
             return View(model);
         }
 
-        // Every new account gets the ordinary "User" role.
-        await _userManager.AddToRoleAsync(account, Roles.User);
-        await _signInManager.SignInAsync(account, isPersistent: false);
+        var account = await _userManager.FindByEmailAsync(model.Email);
+        await _signInManager.SignInAsync(account!, isPersistent: false);
 
-        TempData["Success"] = $"Welcome, {account.DisplayName}! Your account has been created.";
-        return RedirectToAction("Index", "Home");
+        TempData["Success"] = $"Welcome, {profile.FullName}! Your account and profile have been created.";
+        return RedirectToAction("Details", "Users", new { id = profile.Id });
     }
 
     [AllowAnonymous]

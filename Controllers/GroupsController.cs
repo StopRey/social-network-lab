@@ -5,18 +5,31 @@ using Microsoft.EntityFrameworkCore;
 using SocialNetwork.Data;
 using SocialNetwork.Infrastructure;
 using SocialNetwork.Models;
+using SocialNetwork.Services;
 
 namespace SocialNetwork.Controllers;
 
-/// <summary>Viewing is open to everyone; creating, editing and deleting need a signed-in account.</summary>
+/// <summary>
+/// Viewing is open to everyone. Any user with a profile creates groups and becomes their
+/// Administrator; only the group's Administrators (or the site administrator) edit and delete it.
+/// </summary>
 [Authorize]
 public class GroupsController : Controller
 {
     private readonly AppDbContext _context;
+    private readonly AccessService _access;
 
-    public GroupsController(AppDbContext context)
+    public GroupsController(AppDbContext context, AccessService access)
     {
         _context = context;
+        _access = access;
+    }
+
+    /// <summary>Create (id == null) or edit/delete (id given) is allowed for the current user.</summary>
+    private async Task<bool> MayWrite(int? id)
+    {
+        var me = await _access.CurrentAsync();
+        return id == null ? AccessService.CanCreateGroup(me) : await _access.CanManageGroupAsync(me, id.Value);
     }
 
     [AllowAnonymous]
@@ -34,6 +47,9 @@ public class GroupsController : Controller
         }
 
         ViewBag.Search = search;
+        var me = await _access.CurrentAsync();
+        ViewBag.CanCreate = AccessService.CanCreateGroup(me);
+        ViewBag.Managed = await _access.ManagedGroupIdsAsync(me);
         var groups = await query.OrderBy(g => g.Name).ToListAsync();
         return View(groups);
     }
@@ -56,24 +72,40 @@ public class GroupsController : Controller
             return NotFound();
         }
 
+        var me = await _access.CurrentAsync();
+        var myRole = group.Memberships.FirstOrDefault(m => m.UserId == me.ProfileId)?.Role;
+        var assignableRoles = AccessService.AssignableRoles(me, myRole);
+
         var memberIds = group.Memberships.Select(m => m.UserId).ToList();
-        var availableUsers = await _context.UserProfiles
-            .Where(u => !memberIds.Contains(u.Id))
-            .OrderBy(u => u.LastName)
-            .ThenBy(u => u.FirstName)
-            .ToListAsync();
+        var availableUsers = assignableRoles.Length == 0
+            ? new List<User>()
+            : await _context.UserProfiles
+                .Where(u => !memberIds.Contains(u.Id))
+                .OrderBy(u => u.LastName)
+                .ThenBy(u => u.FirstName)
+                .ToListAsync();
 
         return View(new GroupDetailsViewModel
         {
             Group = group,
-            AvailableUsers = availableUsers
+            AvailableUsers = availableUsers,
+            Me = me,
+            MyRole = myRole,
+            CanManage = me.IsAdmin || myRole == AccessService.GroupAdministrator,
+            AssignableRoles = assignableRoles,
+            CanJoin = me.ProfileId != null && myRole == null && !group.IsPrivate
         });
     }
 
     // ---------- Create: the typed data lives in the session until "Save to database" ----------
 
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
+        if (!await MayWrite(null))
+        {
+            return Forbid();
+        }
+
         var draft = HttpContext.Session.GetDraft<Group>(DraftKeys.Group(null));
         var group = draft?.Data ?? new Group();
         ViewBag.Draft = draft;
@@ -85,6 +117,11 @@ public class GroupsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Group group, string? command)
     {
+        if (!await MayWrite(null))
+        {
+            return Forbid();
+        }
+
         var key = DraftKeys.Group(null);
 
         if (command == "draft")
@@ -102,12 +139,26 @@ public class GroupsController : Controller
         }
 
         group.CreatedAt = DateTime.Now;
+
+        // The founder becomes the group's Administrator.
+        var me = await _access.CurrentAsync();
+        if (me.ProfileId != null)
+        {
+            group.Memberships.Add(new Membership
+            {
+                UserId = me.ProfileId.Value,
+                Role = AccessService.GroupAdministrator,
+                JoinedAt = group.CreatedAt,
+                Note = "Group founder"
+            });
+        }
+
         _context.Groups.Add(group);
         await _context.SaveChangesAsync();
 
         HttpContext.Session.RemoveDraft(key);
-        TempData["Success"] = "Group created.";
-        return RedirectToAction(nameof(Index));
+        TempData["Success"] = "Group created. You are its Administrator.";
+        return RedirectToAction(nameof(Details), new { id = group.Id });
     }
 
     // ---------- Edit: the record is copied from the DB into the session and edited there ----------
@@ -117,6 +168,11 @@ public class GroupsController : Controller
         if (id == null)
         {
             return NotFound();
+        }
+
+        if (!await MayWrite(id))
+        {
+            return Forbid();
         }
 
         var key = DraftKeys.Group(id);
@@ -145,6 +201,11 @@ public class GroupsController : Controller
         if (id != group.Id)
         {
             return NotFound();
+        }
+
+        if (!await MayWrite(id))
+        {
+            return Forbid();
         }
 
         var key = DraftKeys.Group(id);
@@ -190,6 +251,11 @@ public class GroupsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AutoSave(int? id, Group group)
     {
+        if (!await MayWrite(id))
+        {
+            return Forbid();
+        }
+
         if (id != null)
         {
             var createdAt = await _context.Groups
@@ -212,8 +278,13 @@ public class GroupsController : Controller
     /// <summary>Throws away the session draft; an edit form reloads the values from the database.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult DiscardDraft(int? id)
+    public async Task<IActionResult> DiscardDraft(int? id)
     {
+        if (!await MayWrite(id))
+        {
+            return Forbid();
+        }
+
         HttpContext.Session.RemoveDraft(DraftKeys.Group(id));
         TempData["Info"] = id == null ? "Draft cleared." : "Changes discarded. The form shows the data from the database.";
         return id == null ? RedirectToAction(nameof(Create)) : RedirectToAction(nameof(Edit), new { id });
@@ -224,6 +295,11 @@ public class GroupsController : Controller
         if (id == null)
         {
             return NotFound();
+        }
+
+        if (!await MayWrite(id))
+        {
+            return Forbid();
         }
 
         var group = await _context.Groups
@@ -242,6 +318,11 @@ public class GroupsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
+        if (!await MayWrite(id))
+        {
+            return Forbid();
+        }
+
         var group = await _context.Groups.FindAsync(id);
         if (group != null)
         {

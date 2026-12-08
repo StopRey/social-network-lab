@@ -7,26 +7,34 @@ using SocialNetwork.Services;
 
 namespace SocialNetwork.Controllers;
 
-/// <summary>Adding, editing and removing group members needs a signed-in account.</summary>
+/// <summary>
+/// Joining, leaving and managing group members. Who may do what is decided by
+/// <see cref="AccessService"/>: users join public groups and leave groups themselves,
+/// group Administrators and Moderators manage members.
+/// </summary>
 [Authorize]
 public class MembershipsController : Controller
 {
     private readonly AppDbContext _context;
     private readonly ChatService _chat;
+    private readonly AccessService _access;
 
-    public MembershipsController(AppDbContext context, ChatService chat)
+    public MembershipsController(AppDbContext context, ChatService chat, AccessService access)
     {
         _context = context;
         _chat = chat;
+        _access = access;
     }
 
+    /// <summary>Adds a user to a group (also used by the "Join group" button with the user's own id).</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Add(int userId, int groupId, string role, string returnTo)
+    public async Task<IActionResult> Add(int userId, int groupId, string? role, string returnTo)
     {
+        role ??= AccessService.GroupMember;
         if (!DomainOptions.GroupRoles.Contains(role))
         {
-            role = "Member";
+            role = AccessService.GroupMember;
         }
 
         var userExists = await _context.UserProfiles.AnyAsync(u => u.Id == userId);
@@ -34,6 +42,14 @@ public class MembershipsController : Controller
         if (!userExists || !groupExists)
         {
             return NotFound();
+        }
+
+        var me = await _access.CurrentAsync();
+        var check = await _access.CheckAddAsync(me, groupId, userId, role);
+        if (!check.Allowed)
+        {
+            TempData["Error"] = check.Message;
+            return RedirectBack(returnTo, userId, groupId);
         }
 
         var alreadyMember = await _context.Memberships
@@ -53,7 +69,7 @@ public class MembershipsController : Controller
                 JoinedAt = DateTime.Now
             });
             await _context.SaveChangesAsync();
-            TempData["Success"] = "User added to the group.";
+            TempData["Success"] = userId == me.ProfileId ? "You joined the group." : "User added to the group.";
         }
 
         return RedirectBack(returnTo, userId, groupId);
@@ -69,6 +85,11 @@ public class MembershipsController : Controller
         if (membership == null)
         {
             return NotFound();
+        }
+
+        if (!await _access.CanManageGroupAsync(await _access.CurrentAsync(), groupId))
+        {
+            return Forbid();
         }
 
         ViewBag.ReturnTo = returnTo;
@@ -93,6 +114,17 @@ public class MembershipsController : Controller
         ModelState.Remove(nameof(Membership.User));
         ModelState.Remove(nameof(Membership.Group));
 
+        var check = await _access.CheckChangeAsync(await _access.CurrentAsync(), existing, membership.Role);
+        if (check.StatusCode == StatusCodes.Status403Forbidden)
+        {
+            return Forbid();
+        }
+
+        if (!check.Allowed)
+        {
+            ModelState.AddModelError(nameof(Membership.Role), check.Message!);
+        }
+
         if (!ModelState.IsValid)
         {
             existing.Role = membership.Role;
@@ -108,6 +140,7 @@ public class MembershipsController : Controller
         return RedirectBack(returnTo, membership.UserId, membership.GroupId);
     }
 
+    /// <summary>Removes a member from a group, or lets the user leave it.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Remove(int userId, int groupId, string returnTo)
@@ -117,12 +150,20 @@ public class MembershipsController : Controller
 
         if (membership != null)
         {
+            var me = await _access.CurrentAsync();
+            var check = await _access.CheckRemoveAsync(me, membership);
+            if (!check.Allowed)
+            {
+                TempData["Error"] = check.Message;
+                return RedirectBack(returnTo, userId, groupId);
+            }
+
             _context.Memberships.Remove(membership);
             await _context.SaveChangesAsync();
 
             // A removed member loses the group chat at once, even with the page still open.
             await _chat.RevokeAccessAsync(groupId, userId);
-            TempData["Success"] = "User removed from the group.";
+            TempData["Success"] = userId == me.ProfileId ? "You left the group." : "User removed from the group.";
         }
 
         return RedirectBack(returnTo, userId, groupId);

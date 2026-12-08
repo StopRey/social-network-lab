@@ -6,13 +6,10 @@ public class EditAccountViewModel
 {
     public string Id { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Enter a name")]
-    [StringLength(100, MinimumLength = 2, ErrorMessage = "Name must be 2 to 100 characters long")]
+    // Name and email belong to the person's profile and are changed there (shown read-only here).
     [Display(Name = "Name")]
     public string DisplayName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Enter an email")]
-    [EmailAddress(ErrorMessage = "Invalid email")]
     [Display(Name = "Email")]
     public string Email { get; set; } = string.Empty;
 
@@ -24,7 +21,6 @@ public class EditAccountViewModel
     [Display(Name = "New password")]
     public string? NewPassword { get; set; }
 
-    [Display(Name = "Social network profile")]
     public int? ProfileId { get; set; }
 
     public DateTime RegisteredAt { get; set; }

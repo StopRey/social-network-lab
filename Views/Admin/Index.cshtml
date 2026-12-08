@@ -6,7 +6,7 @@
 <div class="page-header">
     <div>
         <h1>Admin panel</h1>
-        <p class="muted mb-0">Registered accounts, their roles and access.</p>
+        <p class="muted mb-0">The same people as in Users, seen from the sign-in side: roles, password and locking.</p>
     </div>
 </div>
 
@@ -70,7 +70,16 @@
                         <span class="pill @(role == Roles.Admin ? "solid" : "") me-1">@role</span>
                     }
                 </td>
-                <td>@(account.ProfileName ?? "—")</td>
+                <td>
+                    @if (account.ProfileId != null)
+                    {
+                        <a asp-controller="Users" asp-action="Details" asp-route-id="@account.ProfileId">Open profile</a>
+                    }
+                    else
+                    {
+                        <span class="muted">not filled in yet</span>
+                    }
+                </td>
                 <td>@account.RegisteredAt.ToString("dd.MM.yyyy HH:mm")</td>
                 <td>
                     @if (account.IsLocked)

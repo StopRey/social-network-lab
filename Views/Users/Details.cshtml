@@ -1,6 +1,5 @@
 @model UserDetailsViewModel
 @{
-    var canEdit = Context.User.Identity?.IsAuthenticated == true;
     ViewData["Title"] = Model.User.FullName;
     var user = Model.User;
     var initials = $"{user.FirstName.FirstOrDefault()}{user.LastName.FirstOrDefault()}";
@@ -9,13 +8,17 @@
 <div class="profile">
     <span class="avatar lg">@initials</span>
     <div>
-        <h1>@user.FullName</h1>
+        <h1>@user.FullName @if (Model.IsMe) { <span class="pill">you</span> }</h1>
         <p>@user.City</p>
     </div>
     <div class="actions ms-auto">
-        @if (canEdit)
+        @if (Model.CanEdit)
         {
-            <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@user.Id">Edit</a>
+            <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@user.Id">@(Model.IsMe ? "Edit my profile" : "Edit")</a>
+        }
+        @if (Model.CanDelete)
+        {
+            <a class="btn btn-outline-danger" asp-action="Delete" asp-route-id="@user.Id">Delete</a>
         }
         <a class="btn btn-outline-secondary" asp-action="Index">Back to list</a>
     </div>
@@ -73,18 +76,22 @@
                             </td>
                             <td>@membership.JoinedAt.ToString("dd.MM.yyyy")</td>
                             <td class="text-end">
-                                @if (canEdit)
-                                {
+                                @{ var manages = Model.ManagedGroupIds.Contains(membership.GroupId); }
                                 <div class="actions justify-content-end">
-                                <a class="btn btn-sm btn-outline-secondary" asp-controller="Memberships" asp-action="Edit" asp-route-userId="@user.Id" asp-route-groupId="@membership.GroupId" asp-route-returnTo="user">Edit</a>
-                                <form asp-controller="Memberships" asp-action="Remove" method="post">
-                                    <input type="hidden" name="userId" value="@user.Id" />
-                                    <input type="hidden" name="groupId" value="@membership.GroupId" />
-                                    <input type="hidden" name="returnTo" value="user" />
-                                    <button class="btn btn-sm btn-outline-danger" type="submit">Leave</button>
-                                </form>
-                                </div>
+                                @if (manages)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Memberships" asp-action="Edit" asp-route-userId="@user.Id" asp-route-groupId="@membership.GroupId" asp-route-returnTo="user">Edit</a>
                                 }
+                                @if (Model.IsMe || manages)
+                                {
+                                    <form asp-controller="Memberships" asp-action="Remove" method="post">
+                                        <input type="hidden" name="userId" value="@user.Id" />
+                                        <input type="hidden" name="groupId" value="@membership.GroupId" />
+                                        <input type="hidden" name="returnTo" value="user" />
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">@(Model.IsMe ? "Leave" : "Remove")</button>
+                                    </form>
+                                }
+                                </div>
                             </td>
                         </tr>
                     }
@@ -96,13 +103,13 @@
                 <p class="empty">This user is not in any group yet.</p>
             }
 
-            @if (canEdit && Model.AvailableGroups.Any())
+            @if ((Model.CanAddToAnyGroup || Model.IsMe) && Model.AvailableGroups.Any())
             {
                 <form asp-controller="Memberships" asp-action="Add" method="post" class="join-form row g-2 align-items-end">
                     <input type="hidden" name="userId" value="@user.Id" />
                     <input type="hidden" name="returnTo" value="user" />
-                    <div class="col-md-5">
-                        <label class="form-label">Group</label>
+                    <div class="col-md-@(Model.CanAddToAnyGroup ? 5 : 9)">
+                        <label class="form-label">@(Model.CanAddToAnyGroup ? "Group" : "Join a public group")</label>
                         <select name="groupId" class="form-select">
                             @foreach (var group in Model.AvailableGroups)
                             {
@@ -110,17 +117,24 @@
                             }
                         </select>
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Role</label>
-                        <select name="role" class="form-select">
-                            @foreach (var role in DomainOptions.GroupRoles)
-                            {
-                                <option>@role</option>
-                            }
-                        </select>
-                    </div>
+                    @if (Model.CanAddToAnyGroup)
+                    {
+                        <div class="col-md-4">
+                            <label class="form-label">Role</label>
+                            <select name="role" class="form-select">
+                                @foreach (var role in DomainOptions.GroupRoles)
+                                {
+                                    <option>@role</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <input type="hidden" name="role" value="Member" />
+                    }
                     <div class="col-md-3">
-                        <button class="btn btn-primary w-100" type="submit">Add</button>
+                        <button class="btn btn-primary w-100" type="submit">@(Model.CanAddToAnyGroup ? "Add" : "Join")</button>
                     </div>
                 </form>
             }

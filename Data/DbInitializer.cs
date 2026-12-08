@@ -12,6 +12,7 @@ public static class DbInitializer
     public const string AdminPassword = "Admin123!";
     public const string DemoUserEmail = "user@social.local";
     public const string DemoUserPassword = "User123!";
+    public const string DemoPeoplePassword = "Demo123!"; // Ihor, Olena and Taras
 
     public static async Task InitializeAsync(IServiceProvider services)
     {
@@ -22,10 +23,8 @@ public static class DbInitializer
         await context.Database.MigrateAsync();
 
         SeedSocialData(context);
-        await SeedAccountsAsync(
-            services.GetRequiredService<RoleManager<IdentityRole>>(),
-            services.GetRequiredService<UserManager<ApplicationUser>>());
-        await LinkDemoProfilesAsync(context);
+        await SeedRolesAsync(services.GetRequiredService<RoleManager<IdentityRole>>());
+        await EnsureDemoPeopleAsync(context, services.GetRequiredService<UserManager<ApplicationUser>>());
     }
 
     /// <summary>
@@ -50,7 +49,7 @@ public static class DbInitializer
         }
     }
 
-    private static async Task SeedAccountsAsync(RoleManager<IdentityRole> roleManager, UserManager<ApplicationUser> userManager)
+    private static async Task SeedRolesAsync(RoleManager<IdentityRole> roleManager)
     {
         foreach (var role in Roles.All)
         {
@@ -59,61 +58,65 @@ public static class DbInitializer
                 await roleManager.CreateAsync(new IdentityRole(role));
             }
         }
-
-        await EnsureAccountAsync(userManager, AdminEmail, AdminPassword, "Administrator", Roles.Admin, Roles.User);
-        await EnsureAccountAsync(userManager, DemoUserEmail, DemoUserPassword, "Demo User", Roles.User);
     }
 
     /// <summary>
-    /// Group chats need an account linked to a profile (lab 4). The demo accounts act as
-    /// Vadym Herasymenko (admin) and Maria Koval (user), who share two groups.
+    /// One person = one account + one profile. Every demo profile gets its account: Vadym signs in
+    /// as the administrator, Maria as the demo user, the others with <see cref="DemoPeoplePassword"/>.
+    /// The profile email is the email the person signs in with. Safe to run on every start.
     /// </summary>
-    private static async Task LinkDemoProfilesAsync(AppDbContext context)
+    private static async Task EnsureDemoPeopleAsync(AppDbContext context, UserManager<ApplicationUser> userManager)
     {
-        var links = new Dictionary<string, string>
+        var people = new (string ProfileEmail, string LoginEmail, string Password, string[] Roles)[]
         {
-            [AdminEmail] = "vadym.herasymenko@email.com",
-            [DemoUserEmail] = "maria.koval@email.com"
+            ("vadym.herasymenko@email.com", AdminEmail, AdminPassword, [Roles.Admin, Roles.User]),
+            ("maria.koval@email.com", DemoUserEmail, DemoUserPassword, [Roles.User]),
+            ("ihor.melnyk@email.com", "ihor.melnyk@email.com", DemoPeoplePassword, [Roles.User]),
+            ("olena.shevchenko@email.com", "olena.shevchenko@email.com", DemoPeoplePassword, [Roles.User]),
+            ("taras.bondar@email.com", "taras.bondar@email.com", DemoPeoplePassword, [Roles.User])
         };
 
-        foreach (var (accountEmail, profileEmail) in links)
+        foreach (var person in people)
         {
-            var account = await context.Users.FirstOrDefaultAsync(a => a.Email == accountEmail);
-            var profile = await context.UserProfiles.FirstOrDefaultAsync(p => p.Email == profileEmail);
-            var taken = profile != null && await context.Users.AnyAsync(a => a.ProfileId == profile.Id);
-            if (account is { ProfileId: null } && profile != null && !taken)
+            var profile = await context.UserProfiles.FirstOrDefaultAsync(p =>
+                p.Email == person.ProfileEmail || p.Email == person.LoginEmail);
+            if (profile == null)
             {
-                account.ProfileId = profile.Id;
+                continue; // deleted on purpose
             }
+
+            var account = await userManager.FindByEmailAsync(person.LoginEmail);
+            var linkedElsewhere = await context.Users.AnyAsync(a => a.ProfileId == profile.Id && a.Email != person.LoginEmail);
+            if (linkedElsewhere || (account != null && account.ProfileId != null && account.ProfileId != profile.Id))
+            {
+                continue; // changed by hand: leave it alone
+            }
+
+            if (account == null)
+            {
+                account = new ApplicationUser
+                {
+                    UserName = person.LoginEmail,
+                    Email = person.LoginEmail,
+                    EmailConfirmed = true,
+                    RegisteredAt = profile.RegisteredAt
+                };
+                var result = await userManager.CreateAsync(account, person.Password);
+                if (!result.Succeeded)
+                {
+                    throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
+                }
+
+                await userManager.AddToRolesAsync(account, person.Roles);
+            }
+
+            profile.Email = person.LoginEmail;
+            await context.SaveChangesAsync();
+
+            account.ProfileId = profile.Id;
+            account.DisplayName = profile.FullName;
+            await userManager.UpdateAsync(account);
         }
-
-        await context.SaveChangesAsync();
-    }
-
-    private static async Task EnsureAccountAsync(
-        UserManager<ApplicationUser> userManager, string email, string password, string displayName, params string[] roles)
-    {
-        if (await userManager.FindByEmailAsync(email) != null)
-        {
-            return;
-        }
-
-        var account = new ApplicationUser
-        {
-            UserName = email,
-            Email = email,
-            EmailConfirmed = true,
-            DisplayName = displayName,
-            RegisteredAt = DateTime.Now
-        };
-
-        var result = await userManager.CreateAsync(account, password);
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
-        }
-
-        await userManager.AddToRolesAsync(account, roles);
     }
 
     private static void SeedSocialData(AppDbContext context)

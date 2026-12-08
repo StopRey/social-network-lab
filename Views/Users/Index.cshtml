@@ -1,16 +1,22 @@
 @using SocialNetwork.Infrastructure
+@using SocialNetwork.Services
 @model IEnumerable<User>
 @{
     ViewData["Title"] = "Users";
+    var me = (CurrentUser)ViewBag.Me;
 }
 
 <div class="page-header">
     <h1>Users</h1>
-    @if (Context.User.Identity?.IsAuthenticated == true)
+    @if (me.IsAdmin)
     {
-    <a class="btn btn-primary" asp-action="Create">@(Context.Session.HasDraft(DraftKeys.User(null)) ? "Continue new user (draft)" : "New user")</a>
+        <a class="btn btn-primary" asp-action="Create">@(Context.Session.HasDraft(DraftKeys.User(null)) ? "Continue new user (draft)" : "New user")</a>
     }
-    else
+    else if (me.IsAuthenticated && me.ProfileId == null)
+    {
+        <a class="btn btn-primary" asp-action="Create">Create my profile</a>
+    }
+    else if (!me.IsAuthenticated)
     {
         <a class="btn btn-outline-secondary" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Sign in to edit</a>
     }
@@ -47,6 +53,10 @@
                         <span class="avatar">@initials</span>
                         <div>
                             <strong>@user.FullName</strong>
+                            @if (user.Id == me.ProfileId)
+                            {
+                                <span class="pill ms-1">you</span>
+                            }
                             @if (Context.Session.HasUnsavedChanges<User>(DraftKeys.User(user.Id)))
                             {
                                 <span class="pill solid ms-1" title="This user has unsaved changes in the session">draft</span>
@@ -61,9 +71,12 @@
                 <td>
                     <div class="actions">
                         <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@user.Id">Details</a>
-                        @if (Context.User.Identity?.IsAuthenticated == true)
+                        @if (AccessService.CanEditProfile(me, user.Id))
                         {
                             <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@user.Id">Edit</a>
+                        }
+                        @if (AccessService.CanDeleteProfile(me, user.Id))
+                        {
                             <a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@user.Id">Delete</a>
                         }
                     </div>

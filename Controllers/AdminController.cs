@@ -7,20 +7,25 @@ using SocialNetwork.Data;
 using SocialNetwork.Infrastructure;
 using SocialNetwork.Models;
 using SocialNetwork.Models.Admin;
+using SocialNetwork.Services;
 
 namespace SocialNetwork.Controllers;
 
-/// <summary>Admin panel: manages the registered accounts. Only for the Admin role.</summary>
+/// <summary>
+/// Admin panel: the same people as in the list of users, seen from the sign-in side —
+/// their roles, password and locking. Only for the Admin role. Name and email are edited
+/// in the person's profile; deleting here deletes the whole person.
+/// </summary>
 [Authorize(Roles = Roles.Admin)]
 public class AdminController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly AppDbContext _context;
+    private readonly PeopleService _people;
 
-    public AdminController(UserManager<ApplicationUser> userManager, AppDbContext context)
+    public AdminController(UserManager<ApplicationUser> userManager, PeopleService people)
     {
         _userManager = userManager;
-        _context = context;
+        _people = people;
     }
 
     public async Task<IActionResult> Index(string? search)
@@ -49,6 +54,7 @@ public class AdminController : Controller
                 RegisteredAt = account.RegisteredAt,
                 Roles = await _userManager.GetRolesAsync(account),
                 ProfileName = account.Profile?.FullName,
+                ProfileId = account.ProfileId,
                 IsLocked = await _userManager.IsLockedOutAsync(account),
                 IsCurrentUser = account.Id == currentId
             });
@@ -82,7 +88,6 @@ public class AdminController : Controller
             return NotFound();
         }
 
-        await FillProfilesAsync(account.Id, account.ProfileId);
         return View(new EditAccountViewModel
         {
             Id = account.Id,
@@ -107,6 +112,9 @@ public class AdminController : Controller
 
         model.IsCurrentUser = account.Id == _userManager.GetUserId(User);
         model.RegisteredAt = account.RegisteredAt;
+        model.DisplayName = account.DisplayName;
+        model.Email = account.Email ?? string.Empty;
+        model.ProfileId = account.ProfileId;
         model.SelectedRoles = model.SelectedRoles.Where(r => Roles.All.Contains(r)).Distinct().ToList();
 
         if (model.IsCurrentUser && !model.SelectedRoles.Contains(Roles.Admin))
@@ -114,36 +122,12 @@ public class AdminController : Controller
             ModelState.AddModelError(nameof(model.SelectedRoles), "You cannot remove the Admin role from your own account.");
         }
 
-        if (model.ProfileId != null)
-        {
-            if (!await _context.UserProfiles.AnyAsync(p => p.Id == model.ProfileId))
-            {
-                ModelState.AddModelError(nameof(model.ProfileId), "Choose a profile from the list.");
-            }
-            else if (await _context.Users.AnyAsync(a => a.ProfileId == model.ProfileId && a.Id != account.Id))
-            {
-                ModelState.AddModelError(nameof(model.ProfileId), "This profile is already linked to another account.");
-            }
-        }
-
-        var other = await _userManager.FindByEmailAsync(model.Email);
-        if (other != null && other.Id != account.Id)
-        {
-            ModelState.AddModelError(nameof(model.Email), "Another account already uses this email.");
-        }
-
         if (!ModelState.IsValid)
         {
-            await FillProfilesAsync(account.Id, model.ProfileId);
             return View(model);
         }
 
-        account.DisplayName = model.DisplayName.Trim();
-        account.ProfileId = model.ProfileId;
-        account.Email = model.Email;
-        account.UserName = model.Email;
         var errors = new List<IdentityError>();
-        errors.AddRange((await _userManager.UpdateAsync(account)).Errors);
 
         var current = await _userManager.GetRolesAsync(account);
         errors.AddRange((await _userManager.RemoveFromRolesAsync(account, current.Except(model.SelectedRoles))).Errors);
@@ -162,7 +146,6 @@ public class AdminController : Controller
                 ModelState.AddModelError(string.Empty, error.Description);
             }
 
-            await FillProfilesAsync(account.Id, model.ProfileId);
             return View(model);
         }
 
@@ -232,21 +215,17 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var result = await _userManager.DeleteAsync(account);
-        TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
-            ? $"Account {account.Email} deleted."
-            : string.Join(" ", result.Errors.Select(e => e.Description));
-        return RedirectToAction(nameof(Index));
-    }
+        // The whole person goes: account, profile, memberships and chat messages.
+        if (account.ProfileId != null)
+        {
+            await _people.DeleteAsync(account.ProfileId.Value);
+        }
+        else
+        {
+            await _userManager.DeleteAsync(account);
+        }
 
-    /// <summary>Profiles that this account may be linked to: free ones and its current one.</summary>
-    private async Task FillProfilesAsync(string accountId, int? selected)
-    {
-        var profiles = await _context.UserProfiles
-            .Where(p => !_context.Users.Any(a => a.ProfileId == p.Id && a.Id != accountId))
-            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
-            .Select(p => new { p.Id, Name = p.FirstName + " " + p.LastName + " (" + p.Email + ")" })
-            .ToListAsync();
-        ViewBag.Profiles = new SelectList(profiles, "Id", "Name", selected);
+        TempData["Success"] = $"User {account.Email} deleted.";
+        return RedirectToAction(nameof(Index));
     }
 }

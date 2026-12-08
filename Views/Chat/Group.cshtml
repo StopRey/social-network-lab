@@ -6,7 +6,7 @@
     {
         groupId = Model.Group.Id,
         me = new { id = Model.Me.Id, name = Model.Me.FullName },
-        members = Model.Members.Select(m => new { id = m.ProfileId, name = m.Name, hasAccount = m.HasAccount }),
+        members = Model.Members.Select(m => new { id = m.ProfileId, name = m.Name }),
         history = Model.History,
         maxFileSize = Model.MaxFileSize,
         allowedExtensions = Model.AllowedExtensions
@@ -35,9 +35,7 @@
                     <option value="">Everyone in the group</option>
                     @foreach (var member in Model.Members.Where(m => m.ProfileId != Model.Me.Id))
                     {
-                        <option value="@member.ProfileId" disabled="@(!member.HasAccount)">
-                            @member.Name (private)@(member.HasAccount ? "" : " — no account")
-                        </option>
+                        <option value="@member.ProfileId">@member.Name (private)</option>
                     }
                 </select>
                 <span class="chat-file-chip" id="chat-file-chip" hidden>
@@ -66,9 +64,9 @@
                     <span class="online-dot" title="Offline"></span>
                     <div>
                         <strong>@member.Name@(member.ProfileId == Model.Me.Id ? " (you)" : "")</strong>
-                        <small>@member.Role@(member.HasAccount ? "" : " · no account")</small>
+                        <small>@member.Role</small>
                     </div>
-                    @if (member.ProfileId != Model.Me.Id && member.HasAccount)
+                    @if (member.ProfileId != Model.Me.Id)
                     {
                         <button type="button" class="btn btn-sm btn-outline-secondary" data-private-to="@member.ProfileId">Private</button>
                     }

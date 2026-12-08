@@ -1,9 +1,8 @@
-@inject SocialNetwork.Services.ChatService Chat
+@using SocialNetwork.Services
 @model GroupDetailsViewModel
 @{
-    var canEdit = Context.User.Identity?.IsAuthenticated == true;
-    var myProfile = canEdit ? await Chat.GetProfileAsync(Context.User) : null;
-    var canChat = myProfile != null && Model.Group.Memberships.Any(m => m.UserId == myProfile.Id);
+    var me = Model.Me;
+    var canChat = Model.MyRole != null;
     ViewData["Title"] = Model.Group.Name;
     var group = Model.Group;
 }
@@ -12,16 +11,33 @@
     <span class="avatar lg">@group.Name.FirstOrDefault()</span>
     <div>
         <h1>@group.Name</h1>
-        <p>@group.City · @(group.IsPrivate ? "Private" : "Public")</p>
+        <p>
+            @group.City · @(group.IsPrivate ? "Private" : "Public")
+            @if (Model.MyRole != null)
+            {
+                <span class="pill ms-1">you: @Model.MyRole</span>
+            }
+        </p>
     </div>
     <div class="actions ms-auto">
         @if (canChat)
         {
             <a class="btn btn-primary" asp-controller="Chat" asp-action="Group" asp-route-id="@group.Id">Open chat</a>
         }
-        @if (canEdit)
+        @if (Model.CanJoin)
+        {
+            <form asp-controller="Memberships" asp-action="Add" method="post">
+                <input type="hidden" name="userId" value="@me.ProfileId" />
+                <input type="hidden" name="groupId" value="@group.Id" />
+                <input type="hidden" name="role" value="Member" />
+                <input type="hidden" name="returnTo" value="group" />
+                <button class="btn btn-primary" type="submit">Join group</button>
+            </form>
+        }
+        @if (Model.CanManage)
         {
             <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@group.Id">Edit</a>
+            <a class="btn btn-outline-danger" asp-action="Delete" asp-route-id="@group.Id">Delete</a>
         }
         <a class="btn btn-outline-secondary" asp-action="Index">Back to list</a>
     </div>
@@ -89,18 +105,21 @@
                             </td>
                             <td>@membership.JoinedAt.ToString("dd.MM.yyyy")</td>
                             <td class="text-end">
-                                @if (canEdit)
-                                {
                                 <div class="actions justify-content-end">
-                                <a class="btn btn-sm btn-outline-secondary" asp-controller="Memberships" asp-action="Edit" asp-route-userId="@membership.UserId" asp-route-groupId="@group.Id" asp-route-returnTo="group">Edit</a>
-                                <form asp-controller="Memberships" asp-action="Remove" method="post">
-                                    <input type="hidden" name="userId" value="@membership.UserId" />
-                                    <input type="hidden" name="groupId" value="@group.Id" />
-                                    <input type="hidden" name="returnTo" value="group" />
-                                    <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
-                                </form>
-                                </div>
+                                @if (Model.CanManage)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Memberships" asp-action="Edit" asp-route-userId="@membership.UserId" asp-route-groupId="@group.Id" asp-route-returnTo="group">Edit</a>
                                 }
+                                @if (AccessService.CanRemoveMember(me, Model.MyRole, membership))
+                                {
+                                    <form asp-controller="Memberships" asp-action="Remove" method="post">
+                                        <input type="hidden" name="userId" value="@membership.UserId" />
+                                        <input type="hidden" name="groupId" value="@group.Id" />
+                                        <input type="hidden" name="returnTo" value="group" />
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">@(membership.UserId == me.ProfileId ? "Leave" : "Remove")</button>
+                                    </form>
+                                }
+                                </div>
                             </td>
                         </tr>
                     }
@@ -112,7 +131,12 @@
                 <p class="empty">This group has no members yet.</p>
             }
 
-            @if (canEdit && Model.AvailableUsers.Any())
+            @if (!Model.CanJoin && Model.MyRole == null && group.IsPrivate && me.ProfileId != null)
+            {
+                <p class="small text-muted mt-3 mb-0">This group is private: only its administrators and moderators can add new members.</p>
+            }
+
+            @if (Model.AssignableRoles.Length > 0 && Model.AvailableUsers.Any())
             {
                 <form asp-controller="Memberships" asp-action="Add" method="post" class="join-form row g-2 align-items-end">
                     <input type="hidden" name="groupId" value="@group.Id" />
@@ -129,7 +153,7 @@
                     <div class="col-md-4">
                         <label class="form-label">Role</label>
                         <select name="role" class="form-select">
-                            @foreach (var role in DomainOptions.GroupRoles)
+                            @foreach (var role in Model.AssignableRoles)
                             {
                                 <option>@role</option>
                             }

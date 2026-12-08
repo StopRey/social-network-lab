@@ -666,6 +666,10 @@ a.who {
   padding: 2rem;
 }
 
+.auth-card.wide {
+  max-width: 640px;
+}
+
 .auth-card h1 {
   font-size: 1.8rem;
 }
@@ -977,8 +981,18 @@ a.who {
 }
 
 .account-profile {
+  display: block;
   font-size: 0.75rem;
   color: rgba(247, 250, 252, 0.7);
+}
+
+a.account-profile {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a.account-profile:hover {
+  color: #fff;
 }
 
 .chat-composer.is-private {

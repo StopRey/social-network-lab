@@ -55,14 +55,19 @@
                 @if (account != null)
                 {
                     <div class="account-who">
-                        <span class="avatar">@account.DisplayName.FirstOrDefault()</span>
+                        @{ var shownName = profile?.FullName ?? account.DisplayName; }
+                        <span class="avatar">@shownName.FirstOrDefault()</span>
                         <div>
-                            <strong>@account.DisplayName</strong>
+                            <strong>@shownName</strong>
                             <small>@account.Email</small>
                             <span class="account-role">@(isAdmin ? "Administrator" : "User")</span>
                             @if (profile != null)
                             {
-                                <span class="account-profile">Profile: @profile.FullName</span>
+                                <a class="account-profile" asp-controller="Users" asp-action="Details" asp-route-id="@profile.Id">My profile</a>
+                            }
+                            else if (!isAdmin)
+                            {
+                                <a class="account-profile" asp-controller="Users" asp-action="Create">No profile yet: create it</a>
                             }
                         </div>
                     </div>

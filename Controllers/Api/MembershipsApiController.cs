@@ -10,6 +10,8 @@ namespace SocialNetwork.Controllers.Api;
 /// <summary>
 /// REST API for the User–Group link: adding users to groups, changing their role
 /// and removing them. A membership is identified by the pair (userId, groupId).
+/// Users join public groups and leave groups themselves; group Administrators and
+/// Moderators manage members; the site administrator may do everything.
 /// </summary>
 [ApiController]
 [Route("api/memberships")]
@@ -21,17 +23,20 @@ public class MembershipsApiController : ControllerBase
     private readonly IUserRepository _users;
     private readonly IGroupRepository _groups;
     private readonly ChatService _chat;
+    private readonly AccessService _access;
 
     public MembershipsApiController(
         IMembershipRepository memberships,
         IUserRepository users,
         IGroupRepository groups,
-        ChatService chat)
+        ChatService chat,
+        AccessService access)
     {
         _memberships = memberships;
         _users = users;
         _groups = groups;
         _chat = chat;
+        _access = access;
     }
 
     /// <summary>Returns memberships, optionally only of one user and/or one group.</summary>
@@ -53,13 +58,17 @@ public class MembershipsApiController : ControllerBase
         return membership == null ? NotFoundProblem(userId, groupId) : membership.ToDto();
     }
 
-    /// <summary>Adds a user to a group.</summary>
+    /// <summary>
+    /// Adds a user to a group: join a public group yourself (role Member), or add someone
+    /// as a group Administrator (any role) or Moderator (role Member).
+    /// </summary>
     [HttpPost]
     [Authorize]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MembershipDto>> Create(MembershipCreateRequest request)
@@ -77,6 +86,12 @@ public class MembershipsApiController : ControllerBase
         {
             return Problem(statusCode: StatusCodes.Status404NotFound, title: "Group not found",
                 detail: $"There is no group with id {groupId}.");
+        }
+
+        var check = await _access.CheckAddAsync(await _access.CurrentAsync(), groupId, userId, request.Role);
+        if (!check.Allowed)
+        {
+            return this.Denied(check);
         }
 
         if (await _memberships.ExistsAsync(userId, groupId))
@@ -99,14 +114,16 @@ public class MembershipsApiController : ControllerBase
         return CreatedAtAction(nameof(Get), new { userId, groupId }, created!.ToDto());
     }
 
-    /// <summary>Changes the role and note of a membership.</summary>
+    /// <summary>Changes the role and note of a membership (group Administrator or site administrator).</summary>
     [HttpPut("{userId:int}/{groupId:int}")]
     [Authorize]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MembershipDto>> Update(int userId, int groupId, MembershipUpdateRequest request)
     {
         var membership = await _memberships.GetAsync(userId, groupId);
@@ -115,24 +132,41 @@ public class MembershipsApiController : ControllerBase
             return NotFoundProblem(userId, groupId);
         }
 
+        var check = await _access.CheckChangeAsync(await _access.CurrentAsync(), membership, request.Role);
+        if (!check.Allowed)
+        {
+            return this.Denied(check);
+        }
+
         membership.Role = request.Role;
         membership.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         await _memberships.SaveChangesAsync();
         return membership.ToDto();
     }
 
-    /// <summary>Removes a user from a group (an open group chat is closed for that user at once).</summary>
+    /// <summary>
+    /// Removes a user from a group or leaves it yourself (an open group chat is closed for
+    /// that user at once). Administrators remove anybody, Moderators remove ordinary members.
+    /// </summary>
     [HttpDelete("{userId:int}/{groupId:int}")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int userId, int groupId)
     {
         var membership = await _memberships.FindAsync(userId, groupId);
         if (membership == null)
         {
             return NotFoundProblem(userId, groupId);
+        }
+
+        var check = await _access.CheckRemoveAsync(await _access.CurrentAsync(), membership);
+        if (!check.Allowed)
+        {
+            return this.Denied(check);
         }
 
         _memberships.Remove(membership);

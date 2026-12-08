@@ -9,9 +9,6 @@ public class ChatMemberItem
     public string Name { get; set; } = string.Empty;
 
     public string Role { get; set; } = string.Empty;
-
-    /// <summary>Has an account linked, so the person can open the chat and get private messages.</summary>
-    public bool HasAccount { get; set; }
 }
 
 public class ChatPageViewModel

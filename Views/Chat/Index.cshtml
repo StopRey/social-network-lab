@@ -13,8 +13,8 @@
 @if (Model.Me == null)
 {
     <div class="panel">
-        <p class="mb-0">Your account is not linked to a social network profile, so you are not a member of any group yet.
-            An administrator can link your account to a profile in the admin panel.</p>
+        <p class="mb-0">You have no profile yet, so you are not a member of any group.
+            <a asp-controller="Users" asp-action="Create">Create your profile</a>.</p>
     </div>
 }
 else if (!Model.Chats.Any())

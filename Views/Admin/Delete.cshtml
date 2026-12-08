@@ -16,8 +16,9 @@
     }
     else
     {
-        <p>Delete the account <strong>@Model.DisplayName</strong> (@Model.Email)?</p>
-        <p class="muted">Roles: @string.Join(", ", roles). The person will no longer be able to sign in.</p>
+        <p>Delete <strong>@Model.DisplayName</strong> (@Model.Email)?</p>
+        <p class="muted">Roles: @string.Join(", ", roles). The person is deleted completely: the account (no more sign-in),
+            the profile in the list of users, group memberships and chat messages.</p>
         <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
             <div class="form-actions">
                 <button type="submit" class="btn btn-danger">Delete</button>
