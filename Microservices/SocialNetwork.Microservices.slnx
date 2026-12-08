@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="ApiGateway/ApiGateway.csproj" />
+  <Project Path="BuildingBlocks/BuildingBlocks.csproj" />
+  <Project Path="GroupsService/GroupsService.csproj" />
+  <Project Path="MembershipsService/MembershipsService.csproj" />
+  <Project Path="UsersService/UsersService.csproj" />
+</Solution>

@@ -7,6 +7,8 @@
     <!-- XML comments are shown in Swagger UI -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
+    <!-- Lab 6 microservices live in their own projects under Microservices/ -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Microservices/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
