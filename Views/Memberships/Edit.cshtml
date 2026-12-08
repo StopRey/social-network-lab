@@ -1,0 +1,48 @@
+@model Membership
+@{
+    ViewData["Title"] = "Edit membership";
+    var returnTo = ViewBag.ReturnTo as string;
+}
+
+<div class="page-header">
+    <h1>Edit membership</h1>
+</div>
+<div class="panel form-sheet">
+    <p class="mb-3">
+        <strong>@Model.User.FullName</strong> in <strong>@Model.Group.Name</strong>
+        · joined @Model.JoinedAt.ToString("dd.MM.yyyy")
+    </p>
+    <form asp-action="Edit" method="post">
+        <input type="hidden" asp-for="UserId" />
+        <input type="hidden" asp-for="GroupId" />
+        <input type="hidden" name="returnTo" value="@returnTo" />
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="Role" class="form-label"></label>
+                <select asp-for="Role" class="form-select" asp-items="@(new Microsoft.AspNetCore.Mvc.Rendering.SelectList(DomainOptions.GroupRoles, Model.Role))"></select>
+                <span asp-validation-for="Role" class="text-danger"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="Note" class="form-label"></label>
+                <textarea asp-for="Note" class="form-control" rows="3"></textarea>
+                <span asp-validation-for="Note" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save</button>
+            @if (returnTo == "user")
+            {
+                <a class="btn btn-outline-secondary" asp-controller="Users" asp-action="Details" asp-route-id="@Model.UserId">Cancel</a>
+            }
+            else
+            {
+                <a class="btn btn-outline-secondary" asp-controller="Groups" asp-action="Details" asp-route-id="@Model.GroupId">Cancel</a>
+            }
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

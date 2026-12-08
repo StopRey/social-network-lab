@@ -112,14 +112,14 @@ public static class DbInitializer
         context.SaveChanges();
 
         context.Memberships.AddRange(
-            new Membership { UserId = users[0].Id, GroupId = groups[0].Id, Role = "Administrator", JoinedAt = new DateTime(2025, 9, 2, 11, 5, 0) },
+            new Membership { UserId = users[0].Id, GroupId = groups[0].Id, Role = "Administrator", JoinedAt = new DateTime(2025, 9, 2, 11, 5, 0), Note = "Group founder" },
             new Membership { UserId = users[1].Id, GroupId = groups[0].Id, Role = "Member", JoinedAt = new DateTime(2025, 9, 7, 15, 0, 0) },
             new Membership { UserId = users[2].Id, GroupId = groups[0].Id, Role = "Member", JoinedAt = new DateTime(2025, 9, 9, 13, 20, 0) },
             new Membership { UserId = users[1].Id, GroupId = groups[1].Id, Role = "Administrator", JoinedAt = new DateTime(2025, 9, 6, 12, 35, 0) },
             new Membership { UserId = users[0].Id, GroupId = groups[1].Id, Role = "Member", JoinedAt = new DateTime(2025, 9, 15, 17, 10, 0) },
             new Membership { UserId = users[2].Id, GroupId = groups[2].Id, Role = "Administrator", JoinedAt = new DateTime(2025, 9, 10, 19, 10, 0) },
             new Membership { UserId = users[0].Id, GroupId = groups[2].Id, Role = "Member", JoinedAt = new DateTime(2025, 9, 18, 20, 0, 0) },
-            new Membership { UserId = users[3].Id, GroupId = groups[3].Id, Role = "Moderator", JoinedAt = new DateTime(2025, 10, 4, 10, 0, 0) },
+            new Membership { UserId = users[3].Id, GroupId = groups[3].Id, Role = "Moderator", JoinedAt = new DateTime(2025, 10, 4, 10, 0, 0), Note = "Plans hiking routes" },
             new Membership { UserId = users[4].Id, GroupId = groups[3].Id, Role = "Administrator", JoinedAt = new DateTime(2025, 10, 3, 9, 0, 0) },
             new Membership { UserId = users[1].Id, GroupId = groups[3].Id, Role = "Member", JoinedAt = new DateTime(2025, 10, 20, 11, 30, 0) }
         );

@@ -60,15 +60,24 @@
                     {
                         <tr>
                             <td><a asp-controller="Groups" asp-action="Details" asp-route-id="@membership.GroupId">@membership.Group.Name</a></td>
-                            <td><span class="pill @(membership.Role == "Administrator" ? "solid" : "")">@membership.Role</span></td>
+                            <td>
+                                <span class="pill @(membership.Role == "Administrator" ? "solid" : "")">@membership.Role</span>
+                                @if (!string.IsNullOrWhiteSpace(membership.Note))
+                                {
+                                    <div class="small text-muted mt-1">@membership.Note</div>
+                                }
+                            </td>
                             <td>@membership.JoinedAt.ToString("dd.MM.yyyy")</td>
                             <td class="text-end">
+                                <div class="actions justify-content-end">
+                                <a class="btn btn-sm btn-outline-secondary" asp-controller="Memberships" asp-action="Edit" asp-route-userId="@user.Id" asp-route-groupId="@membership.GroupId" asp-route-returnTo="user">Edit</a>
                                 <form asp-controller="Memberships" asp-action="Remove" method="post">
                                     <input type="hidden" name="userId" value="@user.Id" />
                                     <input type="hidden" name="groupId" value="@membership.GroupId" />
                                     <input type="hidden" name="returnTo" value="user" />
                                     <button class="btn btn-sm btn-outline-danger" type="submit">Leave</button>
                                 </form>
+                                </div>
                             </td>
                         </tr>
                     }

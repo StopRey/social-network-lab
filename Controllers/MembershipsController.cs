@@ -53,6 +53,60 @@ public class MembershipsController : Controller
         return RedirectBack(returnTo, userId, groupId);
     }
 
+    public async Task<IActionResult> Edit(int userId, int groupId, string? returnTo)
+    {
+        var membership = await _context.Memberships
+            .Include(m => m.User)
+            .Include(m => m.Group)
+            .FirstOrDefaultAsync(m => m.UserId == userId && m.GroupId == groupId);
+
+        if (membership == null)
+        {
+            return NotFound();
+        }
+
+        ViewBag.ReturnTo = returnTo;
+        return View(membership);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(Membership membership, string? returnTo)
+    {
+        var existing = await _context.Memberships
+            .Include(m => m.User)
+            .Include(m => m.Group)
+            .FirstOrDefaultAsync(m => m.UserId == membership.UserId && m.GroupId == membership.GroupId);
+
+        if (existing == null)
+        {
+            return NotFound();
+        }
+
+        // User and Group are navigation properties: they are not posted by the form.
+        ModelState.Remove(nameof(Membership.User));
+        ModelState.Remove(nameof(Membership.Group));
+
+        if (!DomainOptions.GroupRoles.Contains(membership.Role))
+        {
+            ModelState.AddModelError(nameof(Membership.Role), "Choose a role from the list.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            existing.Role = membership.Role;
+            existing.Note = membership.Note;
+            ViewBag.ReturnTo = returnTo;
+            return View(existing);
+        }
+
+        existing.Role = membership.Role;
+        existing.Note = string.IsNullOrWhiteSpace(membership.Note) ? null : membership.Note.Trim();
+        await _context.SaveChangesAsync();
+        TempData["Success"] = "Membership updated.";
+        return RedirectBack(returnTo, membership.UserId, membership.GroupId);
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Remove(int userId, int groupId, string returnTo)
@@ -70,7 +124,7 @@ public class MembershipsController : Controller
         return RedirectBack(returnTo, userId, groupId);
     }
 
-    private IActionResult RedirectBack(string returnTo, int userId, int groupId)
+    private IActionResult RedirectBack(string? returnTo, int userId, int groupId)
     {
         if (returnTo == "user")
         {
