@@ -87,11 +87,6 @@ public class MembershipsController : Controller
         ModelState.Remove(nameof(Membership.User));
         ModelState.Remove(nameof(Membership.Group));
 
-        if (!DomainOptions.GroupRoles.Contains(membership.Role))
-        {
-            ModelState.AddModelError(nameof(Membership.Role), "Choose a role from the list.");
-        }
-
         if (!ModelState.IsValid)
         {
             existing.Role = membership.Role;

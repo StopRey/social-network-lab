@@ -38,6 +38,10 @@
             {
                 <div class="alert alert-success">@TempData["Success"]</div>
             }
+            @if (TempData["Info"] != null)
+            {
+                <div class="alert alert-info">@TempData["Info"]</div>
+            }
             @if (TempData["Error"] != null)
             {
                 <div class="alert alert-danger">@TempData["Error"]</div>

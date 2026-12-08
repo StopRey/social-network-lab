@@ -1,3 +1,4 @@
+@using SocialNetwork.Infrastructure
 @model IEnumerable<Group>
 @{
     ViewData["Title"] = "Groups";
@@ -5,7 +6,7 @@
 
 <div class="page-header">
     <h1>Groups</h1>
-    <a class="btn btn-primary" asp-action="Create">New group</a>
+    <a class="btn btn-primary" asp-action="Create">@(Context.Session.HasDraft(DraftKeys.Group(null)) ? "Continue new group (draft)" : "New group")</a>
 </div>
 
 <form method="get" class="search" role="search">
@@ -34,7 +35,13 @@
         @foreach (var group in Model)
         {
             <tr>
-                <td><strong>@group.Name</strong></td>
+                <td>
+                    <strong>@group.Name</strong>
+                    @if (Context.Session.HasDraft(DraftKeys.Group(group.Id)))
+                    {
+                        <span class="pill solid ms-1" title="This group has unsaved changes in the session">draft</span>
+                    }
+                </td>
                 <td><span class="pill">@group.Category</span></td>
                 <td>@group.City</td>
                 <td><span class="pill @(group.IsPrivate ? "solid" : "")">@(group.IsPrivate ? "Private" : "Public")</span></td>

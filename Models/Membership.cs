@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using SocialNetwork.Validation;
 
 namespace SocialNetwork.Models;
 
@@ -11,8 +12,9 @@ public class Membership
     [Display(Name = "Joined")]
     public DateTime JoinedAt { get; set; }
 
-    [Required]
+    [Required(ErrorMessage = "Choose a role")]
     [StringLength(30)]
+    [OneOf(typeof(DomainOptions), nameof(DomainOptions.GroupRoles))]
     [Display(Name = "Role")]
     public string Role { get; set; } = "Member";
 

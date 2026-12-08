@@ -1,0 +1,15 @@
+@*
+    Buttons for a form whose data is kept in the session.
+    ViewData["DraftId"]: the record id, or null for a new record.
+*@
+@{
+    var id = ViewData["DraftId"] as int?;
+}
+<div class="form-actions">
+    <button type="submit" name="command" value="save" class="btn btn-primary">Save to database</button>
+    <button type="submit" name="command" value="draft" class="btn btn-outline-primary" formnovalidate>Save draft</button>
+    <button type="submit" class="btn btn-outline-danger" formnovalidate
+            formaction="@Url.Action("DiscardDraft", new { id })">@(id == null ? "Clear form" : "Discard changes")</button>
+    <a class="btn btn-outline-secondary" asp-action="Index">Back to list</a>
+    <span class="autosave-status" data-autosave-status></span>
+</div>

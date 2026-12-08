@@ -1,3 +1,4 @@
+@using SocialNetwork.Infrastructure
 @model IEnumerable<User>
 @{
     ViewData["Title"] = "Users";
@@ -5,7 +6,7 @@
 
 <div class="page-header">
     <h1>Users</h1>
-    <a class="btn btn-primary" asp-action="Create">New user</a>
+    <a class="btn btn-primary" asp-action="Create">@(Context.Session.HasDraft(DraftKeys.User(null)) ? "Continue new user (draft)" : "New user")</a>
 </div>
 
 <form method="get" class="search" role="search">
@@ -39,6 +40,10 @@
                         <span class="avatar">@initials</span>
                         <div>
                             <strong>@user.FullName</strong>
+                            @if (Context.Session.HasDraft(DraftKeys.User(user.Id)))
+                            {
+                                <span class="pill solid ms-1" title="This user has unsaved changes in the session">draft</span>
+                            }
                             <small>@user.Email</small>
                         </div>
                     </div>

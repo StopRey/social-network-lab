@@ -532,6 +532,11 @@ a.who {
   color: var(--ok);
 }
 
+.alert-info {
+  background: var(--ice-2);
+  color: var(--iris);
+}
+
 .alert-danger {
   background: #f8ecee;
   color: var(--danger);
@@ -566,4 +571,43 @@ a.who {
   .stats {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- Lab 2: session drafts and validation ---------- */
+
+.draft-note {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.draft-note.changed {
+  border-color: #e0b44c;
+  background: #fff8e6;
+}
+
+.form-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.autosave-status {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.input-validation-error {
+  border-color: #dc3545;
+  background-color: #fff5f5;
+}
+
+.validation-summary-errors ul {
+  margin: 0;
+  padding-left: 1.1rem;
 }

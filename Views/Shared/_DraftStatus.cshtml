@@ -1,0 +1,44 @@
+@using SocialNetwork.Infrastructure
+@{
+    var draft = ViewBag.Draft as IFormDraft;
+    var changed = draft?.ChangedFields() ?? new List<string>();
+}
+
+@if (draft == null)
+{
+    <div class="draft-note">
+        <span class="pill">Session</span>
+        <span>What you type is kept in the session. It is written to the database only when you press <strong>Save to database</strong>.</span>
+    </div>
+}
+else if (draft.IsNew)
+{
+    <div class="draft-note changed">
+        <span class="pill solid">Draft</span>
+        <span>
+            Restored from the session@(draft.ChangedAt != null ? $" (last change {draft.ChangedAt:HH:mm:ss})" : "").
+            Not saved to the database yet.
+        </span>
+    </div>
+}
+else if (changed.Any())
+{
+    <div class="draft-note changed">
+        <span class="pill solid">Unsaved</span>
+        <span>
+            Changes kept in the session: <strong>@string.Join(", ", changed)</strong>
+            @(draft.ChangedAt != null ? $"(last change {draft.ChangedAt:HH:mm:ss})" : "").
+            The database still has the old values.
+        </span>
+    </div>
+}
+else
+{
+    <div class="draft-note">
+        <span class="pill">Session</span>
+        <span>
+            A copy of this record was loaded from the database into the session at @draft.StartedAt.ToString("HH:mm:ss").
+            You edit the copy; the database changes only when you press <strong>Save to database</strong>.
+        </span>
+    </div>
+}
