@@ -1,0 +1,59 @@
+@model SocialNetwork.Models.Admin.EditAccountViewModel
+@{
+    ViewData["Title"] = "Edit account";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Edit account</h1>
+        <p class="muted mb-0">Registered @Model.RegisteredAt.ToString("dd.MM.yyyy HH:mm")</p>
+    </div>
+</div>
+<div class="panel form-sheet">
+    <form asp-action="Edit" method="post">
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="DisplayName" class="form-label"></label>
+                <input asp-for="DisplayName" class="form-control" />
+                <span asp-validation-for="DisplayName" class="text-danger"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+            <div class="col-md-6">
+                <span class="form-label d-block">Roles</span>
+                @foreach (var role in Roles.All)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="SelectedRoles" value="@role" id="role-@role"
+                               checked="@Model.SelectedRoles.Contains(role)" />
+                        <label class="form-check-label" for="role-@role">@role</label>
+                    </div>
+                }
+                <span asp-validation-for="SelectedRoles" class="text-danger"></span>
+                @if (Model.IsCurrentUser)
+                {
+                    <div class="form-text">This is your account: the Admin role cannot be removed.</div>
+                }
+            </div>
+            <div class="col-md-6">
+                <label asp-for="NewPassword" class="form-label"></label>
+                <input asp-for="NewPassword" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="NewPassword" class="text-danger"></span>
+                <div class="form-text">Leave empty to keep the current password.</div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

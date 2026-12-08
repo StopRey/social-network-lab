@@ -1,5 +1,10 @@
-﻿@{
+﻿@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
+@{
     var current = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var signedIn = Context.User.Identity?.IsAuthenticated == true;
+    var account = signedIn ? await UserManager.GetUserAsync(Context.User) : null;
+    var isAdmin = signedIn && Context.User.IsInRole(Roles.Admin);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -31,7 +36,35 @@
                 <a class="side-link @(current == "Groups" ? "active" : "")" asp-controller="Groups" asp-action="Index">
                     <span class="dot"></span> Groups
                 </a>
+                @if (isAdmin)
+                {
+                    <a class="side-link @(current == "Admin" ? "active" : "")" asp-controller="Admin" asp-action="Index">
+                        <span class="dot"></span> Admin panel
+                    </a>
+                }
             </nav>
+            <div class="account-box">
+                @if (account != null)
+                {
+                    <div class="account-who">
+                        <span class="avatar">@account.DisplayName.FirstOrDefault()</span>
+                        <div>
+                            <strong>@account.DisplayName</strong>
+                            <small>@account.Email</small>
+                            <span class="account-role">@(isAdmin ? "Administrator" : "User")</span>
+                        </div>
+                    </div>
+                    <form asp-controller="Account" asp-action="Logout" method="post">
+                        <button type="submit" class="btn btn-sm btn-ghost w-100">Sign out</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="account-hint">Sign in to add or edit data.</p>
+                    <a class="btn btn-sm btn-accent w-100" asp-controller="Account" asp-action="Login">Sign in</a>
+                    <a class="btn btn-sm btn-ghost w-100" asp-controller="Account" asp-action="Register">Register</a>
+                }
+            </div>
         </aside>
         <div class="content">
             @if (TempData["Success"] != null)

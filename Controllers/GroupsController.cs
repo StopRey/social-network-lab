@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +8,8 @@ using SocialNetwork.Models;
 
 namespace SocialNetwork.Controllers;
 
+/// <summary>Viewing is open to everyone; creating, editing and deleting need a signed-in account.</summary>
+[Authorize]
 public class GroupsController : Controller
 {
     private readonly AppDbContext _context;
@@ -16,6 +19,7 @@ public class GroupsController : Controller
         _context = context;
     }
 
+    [AllowAnonymous]
     public async Task<IActionResult> Index(string? search)
     {
         var query = _context.Groups.Include(g => g.Memberships).AsQueryable();
@@ -34,6 +38,7 @@ public class GroupsController : Controller
         return View(groups);
     }
 
+    [AllowAnonymous]
     public async Task<IActionResult> Details(int? id)
     {
         if (id == null)
@@ -52,7 +57,7 @@ public class GroupsController : Controller
         }
 
         var memberIds = group.Memberships.Select(m => m.UserId).ToList();
-        var availableUsers = await _context.Users
+        var availableUsers = await _context.UserProfiles
             .Where(u => !memberIds.Contains(u.Id))
             .OrderBy(u => u.LastName)
             .ThenBy(u => u.FirstName)

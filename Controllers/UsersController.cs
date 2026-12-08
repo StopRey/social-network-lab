@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SocialNetwork.Data;
@@ -6,6 +7,8 @@ using SocialNetwork.Models;
 
 namespace SocialNetwork.Controllers;
 
+/// <summary>Viewing is open to everyone; creating, editing and deleting need a signed-in account.</summary>
+[Authorize]
 public class UsersController : Controller
 {
     private readonly AppDbContext _context;
@@ -15,9 +18,10 @@ public class UsersController : Controller
         _context = context;
     }
 
+    [AllowAnonymous]
     public async Task<IActionResult> Index(string? search)
     {
-        var query = _context.Users.Include(u => u.Memberships).AsQueryable();
+        var query = _context.UserProfiles.Include(u => u.Memberships).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -34,6 +38,7 @@ public class UsersController : Controller
         return View(users);
     }
 
+    [AllowAnonymous]
     public async Task<IActionResult> Details(int? id)
     {
         if (id == null)
@@ -41,7 +46,7 @@ public class UsersController : Controller
             return NotFound();
         }
 
-        var user = await _context.Users
+        var user = await _context.UserProfiles
             .Include(u => u.Memberships)
             .ThenInclude(m => m.Group)
             .FirstOrDefaultAsync(u => u.Id == id);
@@ -100,7 +105,7 @@ public class UsersController : Controller
 
         user.RegisteredAt = DateTime.Now;
         user.BirthDate = user.BirthDate.Date;
-        _context.Users.Add(user);
+        _context.UserProfiles.Add(user);
         await _context.SaveChangesAsync();
 
         HttpContext.Session.RemoveDraft(key);
@@ -122,7 +127,7 @@ public class UsersController : Controller
 
         if (draft == null)
         {
-            var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
+            var user = await _context.UserProfiles.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
             if (user == null)
             {
                 return NotFound();
@@ -145,7 +150,7 @@ public class UsersController : Controller
         }
 
         var key = DraftKeys.User(id);
-        var existing = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
+        var existing = await _context.UserProfiles.FirstOrDefaultAsync(u => u.Id == id);
         if (existing == null)
         {
             HttpContext.Session.RemoveDraft(key);
@@ -194,7 +199,7 @@ public class UsersController : Controller
     {
         if (id != null)
         {
-            var registeredAt = await _context.Users
+            var registeredAt = await _context.UserProfiles
                 .Where(u => u.Id == id)
                 .Select(u => (DateTime?)u.RegisteredAt)
                 .FirstOrDefaultAsync();
@@ -237,7 +242,7 @@ public class UsersController : Controller
             return NotFound();
         }
 
-        var user = await _context.Users
+        var user = await _context.UserProfiles
             .Include(u => u.Memberships)
             .FirstOrDefaultAsync(u => u.Id == id);
 
@@ -253,10 +258,10 @@ public class UsersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
-        var user = await _context.Users.FindAsync(id);
+        var user = await _context.UserProfiles.FindAsync(id);
         if (user != null)
         {
-            _context.Users.Remove(user);
+            _context.UserProfiles.Remove(user);
             await _context.SaveChangesAsync();
             HttpContext.Session.RemoveDraft(DraftKeys.User(id));
             TempData["Success"] = "User deleted.";
@@ -267,6 +272,6 @@ public class UsersController : Controller
 
     private Task<bool> EmailTaken(string email, int? exceptId = null)
     {
-        return _context.Users.AnyAsync(u => u.Email == email && u.Id != exceptId);
+        return _context.UserProfiles.AnyAsync(u => u.Email == email && u.Id != exceptId);
     }
 }

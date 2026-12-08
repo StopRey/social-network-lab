@@ -19,7 +19,7 @@ public class HomeController : Controller
     {
         var model = new HomeStats
         {
-            UsersCount = await _context.Users.CountAsync(),
+            UsersCount = await _context.UserProfiles.CountAsync(),
             GroupsCount = await _context.Groups.CountAsync(),
             MembershipsCount = await _context.Memberships.CountAsync()
         };

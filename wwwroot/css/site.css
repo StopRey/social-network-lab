@@ -611,3 +611,95 @@ a.who {
   margin: 0;
   padding-left: 1.1rem;
 }
+
+/* ---------- Lab 3: accounts and admin panel ---------- */
+
+.account-box {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(157, 182, 198, 0.25);
+}
+
+.account-who {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.account-who > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-who small {
+  color: rgba(247, 250, 252, 0.7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-role {
+  font-size: 0.75rem;
+  color: var(--frozen);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.account-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgba(247, 250, 252, 0.75);
+}
+
+.auth-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 2rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 2rem;
+}
+
+.auth-card h1 {
+  font-size: 1.8rem;
+}
+
+.auth-switch {
+  margin: 1rem 0 0;
+  text-align: center;
+}
+
+.demo-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: var(--ice-2);
+  font-size: 0.85rem;
+}
+
+.admin-stats {
+  margin-bottom: 1.25rem;
+}
+
+.status-active {
+  background: #e5f2ec;
+  color: var(--ok);
+}
+
+.status-locked {
+  background: #f8ecee;
+  color: var(--danger);
+}
+
+.actions form {
+  margin: 0;
+}

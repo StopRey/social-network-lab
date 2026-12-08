@@ -1,15 +1,22 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SocialNetwork.Models;
 
 namespace SocialNetwork.Data;
 
-public class AppDbContext : DbContext
+/// <summary>
+/// One database for the social network data and for the Identity accounts
+/// (AspNetUsers, AspNetRoles, AspNetUserRoles, ...).
+/// </summary>
+public class AppDbContext : IdentityDbContext<ApplicationUser>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
     }
 
-    public DbSet<User> Users => Set<User>();
+    // IdentityDbContext already has a "Users" property for accounts,
+    // so the social network profiles are exposed as UserProfiles (table "Users").
+    public DbSet<User> UserProfiles => Set<User>();
 
     public DbSet<Group> Groups => Set<Group>();
 
@@ -17,6 +24,10 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder); // Identity tables
+
+        modelBuilder.Entity<User>().ToTable("Users");
+
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email)
             .IsUnique();

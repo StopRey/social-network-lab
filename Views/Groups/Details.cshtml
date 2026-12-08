@@ -1,5 +1,6 @@
 @model GroupDetailsViewModel
 @{
+    var canEdit = Context.User.Identity?.IsAuthenticated == true;
     ViewData["Title"] = Model.Group.Name;
     var group = Model.Group;
 }
@@ -11,7 +12,10 @@
         <p>@group.City · @(group.IsPrivate ? "Private" : "Public")</p>
     </div>
     <div class="actions ms-auto">
-        <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@group.Id">Edit</a>
+        @if (canEdit)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@group.Id">Edit</a>
+        }
         <a class="btn btn-outline-secondary" asp-action="Index">Back to list</a>
     </div>
 </div>
@@ -78,6 +82,8 @@
                             </td>
                             <td>@membership.JoinedAt.ToString("dd.MM.yyyy")</td>
                             <td class="text-end">
+                                @if (canEdit)
+                                {
                                 <div class="actions justify-content-end">
                                 <a class="btn btn-sm btn-outline-secondary" asp-controller="Memberships" asp-action="Edit" asp-route-userId="@membership.UserId" asp-route-groupId="@group.Id" asp-route-returnTo="group">Edit</a>
                                 <form asp-controller="Memberships" asp-action="Remove" method="post">
@@ -87,6 +93,7 @@
                                     <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
                                 </form>
                                 </div>
+                                }
                             </td>
                         </tr>
                     }
@@ -98,7 +105,7 @@
                 <p class="empty">This group has no members yet.</p>
             }
 
-            @if (Model.AvailableUsers.Any())
+            @if (canEdit && Model.AvailableUsers.Any())
             {
                 <form asp-controller="Memberships" asp-action="Add" method="post" class="join-form row g-2 align-items-end">
                     <input type="hidden" name="groupId" value="@group.Id" />

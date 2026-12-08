@@ -1,14 +1,97 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using SocialNetwork.Infrastructure;
 using SocialNetwork.Models;
 
 namespace SocialNetwork.Data;
 
 public static class DbInitializer
 {
-    public static void Initialize(AppDbContext context)
-    {
-        context.Database.EnsureCreated();
+    // Demo accounts created on first start (shown on the login page).
+    public const string AdminEmail = "admin@social.local";
+    public const string AdminPassword = "Admin123!";
+    public const string DemoUserEmail = "user@social.local";
+    public const string DemoUserPassword = "User123!";
 
-        if (context.Users.Any())
+    public static async Task InitializeAsync(IServiceProvider services)
+    {
+        var context = services.GetRequiredService<AppDbContext>();
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DbInitializer));
+
+        await RecreateLegacyDatabaseAsync(context, logger);
+        await context.Database.MigrateAsync();
+
+        SeedSocialData(context);
+        await SeedAccountsAsync(
+            services.GetRequiredService<RoleManager<IdentityRole>>(),
+            services.GetRequiredService<UserManager<ApplicationUser>>());
+    }
+
+    /// <summary>
+    /// Labs 1-2 created the database with EnsureCreated (no migrations, no Identity tables).
+    /// Such a file cannot be migrated, so it is recreated; it only holds the demo data.
+    /// </summary>
+    private static async Task RecreateLegacyDatabaseAsync(AppDbContext context, ILogger logger)
+    {
+        if (!await context.Database.CanConnectAsync())
+        {
+            return;
+        }
+
+        var tables = await context.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
+            .ToListAsync();
+
+        if (tables.Contains("Users") && !tables.Contains("__EFMigrationsHistory"))
+        {
+            logger.LogWarning("Database was created without migrations (labs 1-2). Recreating it with Identity tables.");
+            await context.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private static async Task SeedAccountsAsync(RoleManager<IdentityRole> roleManager, UserManager<ApplicationUser> userManager)
+    {
+        foreach (var role in Roles.All)
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+            {
+                await roleManager.CreateAsync(new IdentityRole(role));
+            }
+        }
+
+        await EnsureAccountAsync(userManager, AdminEmail, AdminPassword, "Administrator", Roles.Admin, Roles.User);
+        await EnsureAccountAsync(userManager, DemoUserEmail, DemoUserPassword, "Demo User", Roles.User);
+    }
+
+    private static async Task EnsureAccountAsync(
+        UserManager<ApplicationUser> userManager, string email, string password, string displayName, params string[] roles)
+    {
+        if (await userManager.FindByEmailAsync(email) != null)
+        {
+            return;
+        }
+
+        var account = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            DisplayName = displayName,
+            RegisteredAt = DateTime.Now
+        };
+
+        var result = await userManager.CreateAsync(account, password);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
+        }
+
+        await userManager.AddToRolesAsync(account, roles);
+    }
+
+    private static void SeedSocialData(AppDbContext context)
+    {
+        if (context.UserProfiles.Any())
         {
             return;
         }
@@ -107,7 +190,7 @@ public static class DbInitializer
             }
         };
 
-        context.Users.AddRange(users);
+        context.UserProfiles.AddRange(users);
         context.Groups.AddRange(groups);
         context.SaveChanges();
 

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SocialNetwork.Data;
@@ -5,6 +6,8 @@ using SocialNetwork.Models;
 
 namespace SocialNetwork.Controllers;
 
+/// <summary>Adding, editing and removing group members needs a signed-in account.</summary>
+[Authorize]
 public class MembershipsController : Controller
 {
     private readonly AppDbContext _context;
@@ -23,7 +26,7 @@ public class MembershipsController : Controller
             role = "Member";
         }
 
-        var userExists = await _context.Users.AnyAsync(u => u.Id == userId);
+        var userExists = await _context.UserProfiles.AnyAsync(u => u.Id == userId);
         var groupExists = await _context.Groups.AnyAsync(g => g.Id == groupId);
         if (!userExists || !groupExists)
         {

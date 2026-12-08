@@ -1,5 +1,6 @@
 @model UserDetailsViewModel
 @{
+    var canEdit = Context.User.Identity?.IsAuthenticated == true;
     ViewData["Title"] = Model.User.FullName;
     var user = Model.User;
     var initials = $"{user.FirstName.FirstOrDefault()}{user.LastName.FirstOrDefault()}";
@@ -12,7 +13,10 @@
         <p>@user.City</p>
     </div>
     <div class="actions ms-auto">
-        <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@user.Id">Edit</a>
+        @if (canEdit)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@user.Id">Edit</a>
+        }
         <a class="btn btn-outline-secondary" asp-action="Index">Back to list</a>
     </div>
 </div>
@@ -69,6 +73,8 @@
                             </td>
                             <td>@membership.JoinedAt.ToString("dd.MM.yyyy")</td>
                             <td class="text-end">
+                                @if (canEdit)
+                                {
                                 <div class="actions justify-content-end">
                                 <a class="btn btn-sm btn-outline-secondary" asp-controller="Memberships" asp-action="Edit" asp-route-userId="@user.Id" asp-route-groupId="@membership.GroupId" asp-route-returnTo="user">Edit</a>
                                 <form asp-controller="Memberships" asp-action="Remove" method="post">
@@ -78,6 +84,7 @@
                                     <button class="btn btn-sm btn-outline-danger" type="submit">Leave</button>
                                 </form>
                                 </div>
+                                }
                             </td>
                         </tr>
                     }
@@ -89,7 +96,7 @@
                 <p class="empty">This user is not in any group yet.</p>
             }
 
-            @if (Model.AvailableGroups.Any())
+            @if (canEdit && Model.AvailableGroups.Any())
             {
                 <form asp-controller="Memberships" asp-action="Add" method="post" class="join-form row g-2 align-items-end">
                     <input type="hidden" name="userId" value="@user.Id" />
