@@ -76,7 +76,7 @@ public class ChatHub : Hub
     private async Task<User> RequireMemberAsync(int groupId)
     {
         var profile = await _chat.GetProfileAsync(Context.User!)
-            ?? throw new HubException("Your account is not linked to a social network profile.");
+            ?? throw new HubException("You have no profile yet: create it first.");
 
         if (!await _chat.IsMemberAsync(groupId, profile.Id))
         {
