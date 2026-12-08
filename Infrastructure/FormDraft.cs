@@ -112,5 +112,12 @@ public static class DraftSessionExtensions
 
     public static bool HasDraft(this ISession session, string key) => session.Keys.Contains(key);
 
+    /// <summary>True when the session holds edits that differ from the database (or a new record).</summary>
+    public static bool HasUnsavedChanges<T>(this ISession session, string key) where T : class
+    {
+        var draft = session.GetDraft<T>(key);
+        return draft != null && (draft.IsNew || draft.ChangedFields().Count > 0);
+    }
+
     public static void RemoveDraft(this ISession session, string key) => session.Remove(key);
 }

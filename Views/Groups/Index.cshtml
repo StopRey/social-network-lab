@@ -37,7 +37,7 @@
             <tr>
                 <td>
                     <strong>@group.Name</strong>
-                    @if (Context.Session.HasDraft(DraftKeys.Group(group.Id)))
+                    @if (Context.Session.HasUnsavedChanges<Group>(DraftKeys.Group(group.Id)))
                     {
                         <span class="pill solid ms-1" title="This group has unsaved changes in the session">draft</span>
                     }

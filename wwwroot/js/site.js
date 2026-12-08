@@ -39,8 +39,14 @@ document.querySelectorAll("form[data-autosave-url]").forEach((form) => {
 
     form.addEventListener("input", schedule);
     form.addEventListener("change", schedule);
-    form.addEventListener("submit", () => {
+    form.addEventListener("submit", (event) => {
         submitting = true;
         clearTimeout(timer);
+        // If client-side validation blocked the submit, keep autosaving.
+        setTimeout(() => {
+            if (event.defaultPrevented) {
+                submitting = false;
+            }
+        }, 0);
     });
 });

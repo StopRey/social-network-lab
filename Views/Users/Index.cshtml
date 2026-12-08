@@ -40,7 +40,7 @@
                         <span class="avatar">@initials</span>
                         <div>
                             <strong>@user.FullName</strong>
-                            @if (Context.Session.HasDraft(DraftKeys.User(user.Id)))
+                            @if (Context.Session.HasUnsavedChanges<User>(DraftKeys.User(user.Id)))
                             {
                                 <span class="pill solid ms-1" title="This user has unsaved changes in the session">draft</span>
                             }
