@@ -1,0 +1,86 @@
+@model SocialNetwork.Models.Chat.ChatPageViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = $"Chat · {Model.Group.Name}";
+    var data = new
+    {
+        groupId = Model.Group.Id,
+        me = new { id = Model.Me.Id, name = Model.Me.FullName },
+        members = Model.Members.Select(m => new { id = m.ProfileId, name = m.Name, hasAccount = m.HasAccount }),
+        history = Model.History,
+        maxFileSize = Model.MaxFileSize,
+        allowedExtensions = Model.AllowedExtensions
+    };
+}
+
+<div class="page-header">
+    <div>
+        <h1>@Model.Group.Name</h1>
+        <p class="muted mb-0">Group chat · @Model.Members.Count members · <span id="chat-status">Connecting…</span></p>
+    </div>
+    <a class="btn btn-outline-secondary" asp-controller="Groups" asp-action="Details" asp-route-id="@Model.Group.Id">Group page</a>
+</div>
+
+<div class="chat-layout">
+    <section class="panel chat-panel">
+        <div class="chat-messages" id="chat-messages" aria-live="polite">
+            <p class="chat-empty" id="chat-empty">No messages yet. Say hello!</p>
+        </div>
+        <div class="chat-typing" id="chat-typing"></div>
+        <form class="chat-composer" id="chat-form" autocomplete="off">
+            @Html.AntiForgeryToken()
+            <div class="chat-composer-top">
+                <label for="chat-recipient" class="form-label mb-0">To</label>
+                <select id="chat-recipient" class="form-select form-select-sm">
+                    <option value="">Everyone in the group</option>
+                    @foreach (var member in Model.Members.Where(m => m.ProfileId != Model.Me.Id))
+                    {
+                        <option value="@member.ProfileId" disabled="@(!member.HasAccount)">
+                            @member.Name (private)@(member.HasAccount ? "" : " — no account")
+                        </option>
+                    }
+                </select>
+                <span class="chat-file-chip" id="chat-file-chip" hidden>
+                    <span id="chat-file-name"></span>
+                    <button type="button" id="chat-file-clear" aria-label="Remove file">×</button>
+                </span>
+            </div>
+            <div class="chat-composer-row">
+                <label class="btn btn-outline-secondary chat-attach" title="Attach an image or a file">
+                    📎<input type="file" id="chat-file" accept="@Model.AllowedExtensions" hidden />
+                </label>
+                <textarea id="chat-text" class="form-control" rows="1" maxlength="@SocialNetwork.Models.ChatMessage.MaxTextLength"
+                          placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"></textarea>
+                <button type="submit" class="btn btn-primary" id="chat-send" disabled>Send</button>
+            </div>
+            <div class="chat-error" id="chat-error" role="alert"></div>
+        </form>
+    </section>
+
+    <aside class="panel chat-members">
+        <h2 class="section-title">Members</h2>
+        <ul id="chat-member-list">
+            @foreach (var member in Model.Members)
+            {
+                <li data-member-id="@member.ProfileId">
+                    <span class="online-dot" title="Offline"></span>
+                    <div>
+                        <strong>@member.Name@(member.ProfileId == Model.Me.Id ? " (you)" : "")</strong>
+                        <small>@member.Role@(member.HasAccount ? "" : " · no account")</small>
+                    </div>
+                    @if (member.ProfileId != Model.Me.Id && member.HasAccount)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-private-to="@member.ProfileId">Private</button>
+                    }
+                </li>
+            }
+        </ul>
+    </aside>
+</div>
+
+<script type="application/json" id="chat-data">@Html.Raw(JsonSerializer.Serialize(data, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+
+@section Scripts {
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/chat.js" asp-append-version="true"></script>
+}

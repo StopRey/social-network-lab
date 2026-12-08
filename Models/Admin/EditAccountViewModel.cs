@@ -24,6 +24,9 @@ public class EditAccountViewModel
     [Display(Name = "New password")]
     public string? NewPassword { get; set; }
 
+    [Display(Name = "Social network profile")]
+    public int? ProfileId { get; set; }
+
     public DateTime RegisteredAt { get; set; }
 
     public bool IsCurrentUser { get; set; }

@@ -15,4 +15,13 @@ public class ApplicationUser : IdentityUser
     public string DisplayName { get; set; } = string.Empty;
 
     public DateTime RegisteredAt { get; set; }
+
+    /// <summary>
+    /// The social network profile this account acts as (used for group chats:
+    /// only members of a group may open its chat). Linked by email on registration
+    /// or by an administrator in the admin panel.
+    /// </summary>
+    public int? ProfileId { get; set; }
+
+    public User? Profile { get; set; }
 }

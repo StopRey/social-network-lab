@@ -22,6 +22,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<Membership> Memberships => Set<Membership>();
 
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder); // Identity tables
@@ -46,5 +48,36 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(g => g.Memberships)
             .HasForeignKey(m => m.GroupId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // One account per profile; deleting the profile only unlinks the account.
+        modelBuilder.Entity<ApplicationUser>()
+            .HasOne(a => a.Profile)
+            .WithMany()
+            .HasForeignKey(a => a.ProfileId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<ApplicationUser>()
+            .HasIndex(a => a.ProfileId)
+            .IsUnique();
+
+        modelBuilder.Entity<ChatMessage>(message =>
+        {
+            message.HasOne(m => m.Group)
+                .WithMany()
+                .HasForeignKey(m => m.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            message.HasOne(m => m.Sender)
+                .WithMany()
+                .HasForeignKey(m => m.SenderId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            message.HasOne(m => m.Recipient)
+                .WithMany()
+                .HasForeignKey(m => m.RecipientId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            message.HasIndex(m => new { m.GroupId, m.SentAt });
+        });
     }
 }

@@ -41,6 +41,7 @@
             <tr>
                 <th>Account</th>
                 <th>Roles</th>
+                <th>Profile</th>
                 <th>Registered</th>
                 <th>Status</th>
                 <th></th>
@@ -69,6 +70,7 @@
                         <span class="pill @(role == Roles.Admin ? "solid" : "") me-1">@role</span>
                     }
                 </td>
+                <td>@(account.ProfileName ?? "—")</td>
                 <td>@account.RegisteredAt.ToString("dd.MM.yyyy HH:mm")</td>
                 <td>
                     @if (account.IsLocked)

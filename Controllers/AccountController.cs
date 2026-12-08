@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SocialNetwork.Data;
 using SocialNetwork.Infrastructure;
 using SocialNetwork.Models;
 using SocialNetwork.Models.Account;
@@ -11,11 +13,13 @@ public class AccountController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly AppDbContext _context;
 
-    public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
+    public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, AppDbContext context)
     {
         _userManager = userManager;
         _signInManager = signInManager;
+        _context = context;
     }
 
     [AllowAnonymous]
@@ -34,12 +38,19 @@ public class AccountController : Controller
             return View(model);
         }
 
+        // A social network profile with the same email (and no account yet) becomes this account's profile.
+        var profileId = await _context.UserProfiles
+            .Where(p => p.Email == model.Email && !_context.Users.Any(a => a.ProfileId == p.Id))
+            .Select(p => (int?)p.Id)
+            .FirstOrDefaultAsync();
+
         var account = new ApplicationUser
         {
             UserName = model.Email,
             Email = model.Email,
             DisplayName = model.DisplayName.Trim(),
-            RegisteredAt = DateTime.Now
+            RegisteredAt = DateTime.Now,
+            ProfileId = profileId
         };
 
         // UserManager hashes the password and saves the account to AspNetUsers.

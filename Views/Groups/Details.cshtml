@@ -1,6 +1,9 @@
+@inject SocialNetwork.Services.ChatService Chat
 @model GroupDetailsViewModel
 @{
     var canEdit = Context.User.Identity?.IsAuthenticated == true;
+    var myProfile = canEdit ? await Chat.GetProfileAsync(Context.User) : null;
+    var canChat = myProfile != null && Model.Group.Memberships.Any(m => m.UserId == myProfile.Id);
     ViewData["Title"] = Model.Group.Name;
     var group = Model.Group;
 }
@@ -12,6 +15,10 @@
         <p>@group.City · @(group.IsPrivate ? "Private" : "Public")</p>
     </div>
     <div class="actions ms-auto">
+        @if (canChat)
+        {
+            <a class="btn btn-primary" asp-controller="Chat" asp-action="Group" asp-route-id="@group.Id">Open chat</a>
+        }
         @if (canEdit)
         {
             <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@group.Id">Edit</a>

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using SocialNetwork.Data;
 using SocialNetwork.Infrastructure;
 using SocialNetwork.Models;
 using SocialNetwork.Models.Admin;
@@ -13,10 +15,12 @@ namespace SocialNetwork.Controllers;
 public class AdminController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly AppDbContext _context;
 
-    public AdminController(UserManager<ApplicationUser> userManager)
+    public AdminController(UserManager<ApplicationUser> userManager, AppDbContext context)
     {
         _userManager = userManager;
+        _context = context;
     }
 
     public async Task<IActionResult> Index(string? search)
@@ -30,7 +34,7 @@ public class AdminController : Controller
                 EF.Functions.Like(a.Email!, pattern));
         }
 
-        var accounts = await query.OrderBy(a => a.DisplayName).ToListAsync();
+        var accounts = await query.Include(a => a.Profile).OrderBy(a => a.DisplayName).ToListAsync();
         var admins = await _userManager.GetUsersInRoleAsync(Roles.Admin);
         var currentId = _userManager.GetUserId(User);
 
@@ -44,6 +48,7 @@ public class AdminController : Controller
                 Email = account.Email ?? string.Empty,
                 RegisteredAt = account.RegisteredAt,
                 Roles = await _userManager.GetRolesAsync(account),
+                ProfileName = account.Profile?.FullName,
                 IsLocked = await _userManager.IsLockedOutAsync(account),
                 IsCurrentUser = account.Id == currentId
             });
@@ -77,12 +82,14 @@ public class AdminController : Controller
             return NotFound();
         }
 
+        await FillProfilesAsync(account.Id, account.ProfileId);
         return View(new EditAccountViewModel
         {
             Id = account.Id,
             DisplayName = account.DisplayName,
             Email = account.Email ?? string.Empty,
             SelectedRoles = (await _userManager.GetRolesAsync(account)).ToList(),
+            ProfileId = account.ProfileId,
             RegisteredAt = account.RegisteredAt,
             IsCurrentUser = account.Id == _userManager.GetUserId(User)
         });
@@ -107,6 +114,18 @@ public class AdminController : Controller
             ModelState.AddModelError(nameof(model.SelectedRoles), "You cannot remove the Admin role from your own account.");
         }
 
+        if (model.ProfileId != null)
+        {
+            if (!await _context.UserProfiles.AnyAsync(p => p.Id == model.ProfileId))
+            {
+                ModelState.AddModelError(nameof(model.ProfileId), "Choose a profile from the list.");
+            }
+            else if (await _context.Users.AnyAsync(a => a.ProfileId == model.ProfileId && a.Id != account.Id))
+            {
+                ModelState.AddModelError(nameof(model.ProfileId), "This profile is already linked to another account.");
+            }
+        }
+
         var other = await _userManager.FindByEmailAsync(model.Email);
         if (other != null && other.Id != account.Id)
         {
@@ -115,10 +134,12 @@ public class AdminController : Controller
 
         if (!ModelState.IsValid)
         {
+            await FillProfilesAsync(account.Id, model.ProfileId);
             return View(model);
         }
 
         account.DisplayName = model.DisplayName.Trim();
+        account.ProfileId = model.ProfileId;
         account.Email = model.Email;
         account.UserName = model.Email;
         var errors = new List<IdentityError>();
@@ -141,6 +162,7 @@ public class AdminController : Controller
                 ModelState.AddModelError(string.Empty, error.Description);
             }
 
+            await FillProfilesAsync(account.Id, model.ProfileId);
             return View(model);
         }
 
@@ -215,5 +237,16 @@ public class AdminController : Controller
             ? $"Account {account.Email} deleted."
             : string.Join(" ", result.Errors.Select(e => e.Description));
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Profiles that this account may be linked to: free ones and its current one.</summary>
+    private async Task FillProfilesAsync(string accountId, int? selected)
+    {
+        var profiles = await _context.UserProfiles
+            .Where(p => !_context.Users.Any(a => a.ProfileId == p.Id && a.Id != accountId))
+            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+            .Select(p => new { p.Id, Name = p.FirstName + " " + p.LastName + " (" + p.Email + ")" })
+            .ToListAsync();
+        ViewBag.Profiles = new SelectList(profiles, "Id", "Name", selected);
     }
 }

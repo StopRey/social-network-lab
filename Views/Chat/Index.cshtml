@@ -1,0 +1,56 @@
+@model SocialNetwork.Models.Chat.ChatIndexViewModel
+@{
+    ViewData["Title"] = "Chats";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Group chats</h1>
+        <p class="muted mb-0">Each group has its own chat. Only members of the group can read and write in it.</p>
+    </div>
+</div>
+
+@if (Model.Me == null)
+{
+    <div class="panel">
+        <p class="mb-0">Your account is not linked to a social network profile, so you are not a member of any group yet.
+            An administrator can link your account to a profile in the admin panel.</p>
+    </div>
+}
+else if (!Model.Chats.Any())
+{
+    <div class="panel">
+        <p class="mb-0">@Model.Me.FullName is not a member of any group yet. Join a group to use its chat.</p>
+    </div>
+}
+else
+{
+    <div class="chat-list">
+        @foreach (var item in Model.Chats)
+        {
+            <a class="panel chat-list-item" asp-action="Group" asp-route-id="@item.Group.Id">
+                <span class="avatar lg">@item.Group.Name.TrimStart('.').FirstOrDefault()</span>
+                <div class="chat-list-body">
+                    <div class="chat-list-top">
+                        <strong>@item.Group.Name</strong>
+                        @if (item.LastMessage != null)
+                        {
+                            <small>@item.LastMessage.SentAt.ToString("dd.MM HH:mm")</small>
+                        }
+                    </div>
+                    <span class="muted">
+                        @if (item.LastMessage == null)
+                        {
+                            @:No messages yet
+                        }
+                        else
+                        {
+                            @:@(item.LastMessage.SenderName): @(item.LastMessage.Attachment != null && item.LastMessage.Text == "" ? "📎 " + item.LastMessage.Attachment.Name : item.LastMessage.Text)
+                        }
+                    </span>
+                </div>
+                <span class="pill">@item.MemberCount members</span>
+            </a>
+        }
+    </div>
+}

@@ -1,0 +1,19 @@
+@model Group
+@{
+    ViewData["Title"] = "Chat unavailable";
+    var hasProfile = (bool)ViewBag.HasProfile;
+}
+
+<div class="auth-wrap">
+    <div class="panel auth-card">
+        <h1>Members only</h1>
+        <p class="muted">
+            The chat of <strong>@Model.Name</strong> is available only to members of this group.
+            @if (!hasProfile)
+            {
+                @:Your account is not linked to a social network profile yet; an administrator can link it in the admin panel.
+            }
+        </p>
+        <a class="btn btn-primary" asp-controller="Groups" asp-action="Details" asp-route-id="@Model.Id">Back to the group</a>
+    </div>
+</div>

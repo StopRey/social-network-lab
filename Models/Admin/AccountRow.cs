@@ -13,6 +13,8 @@ public class AccountRow
 
     public IList<string> Roles { get; set; } = new List<string>();
 
+    public string? ProfileName { get; set; }
+
     public bool IsLocked { get; set; }
 
     public bool IsCurrentUser { get; set; }

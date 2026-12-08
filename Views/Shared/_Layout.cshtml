@@ -1,9 +1,11 @@
 ﻿@using Microsoft.AspNetCore.Identity
 @inject UserManager<ApplicationUser> UserManager
+@inject SocialNetwork.Services.ChatService ProfileLookup
 @{
     var current = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var signedIn = Context.User.Identity?.IsAuthenticated == true;
     var account = signedIn ? await UserManager.GetUserAsync(Context.User) : null;
+    var profile = account?.ProfileId != null ? await ProfileLookup.GetProfileAsync(Context.User) : null;
     var isAdmin = signedIn && Context.User.IsInRole(Roles.Admin);
 }
 <!DOCTYPE html>
@@ -36,6 +38,12 @@
                 <a class="side-link @(current == "Groups" ? "active" : "")" asp-controller="Groups" asp-action="Index">
                     <span class="dot"></span> Groups
                 </a>
+                @if (signedIn)
+                {
+                    <a class="side-link @(current == "Chat" ? "active" : "")" asp-controller="Chat" asp-action="Index">
+                        <span class="dot"></span> Chats
+                    </a>
+                }
                 @if (isAdmin)
                 {
                     <a class="side-link @(current == "Admin" ? "active" : "")" asp-controller="Admin" asp-action="Index">
@@ -52,6 +60,10 @@
                             <strong>@account.DisplayName</strong>
                             <small>@account.Email</small>
                             <span class="account-role">@(isAdmin ? "Administrator" : "User")</span>
+                            @if (profile != null)
+                            {
+                                <span class="account-profile">Profile: @profile.FullName</span>
+                            }
                         </div>
                     </div>
                     <form asp-controller="Account" asp-action="Logout" method="post">

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SocialNetwork.Data;
+using SocialNetwork.Hubs;
 using SocialNetwork.Models;
+using SocialNetwork.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,6 +49,11 @@ builder.Services.AddSession(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
 });
+// SignalR group chats (lab 4)
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 64 * 1024);
+builder.Services.AddScoped<ChatService>();
+builder.Services.AddSingleton<ChatPresenceTracker>();
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -76,5 +83,7 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
+
+app.MapHub<ChatHub>("/hubs/chat");
 
 app.Run();

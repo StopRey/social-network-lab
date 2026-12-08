@@ -25,6 +25,7 @@ public static class DbInitializer
         await SeedAccountsAsync(
             services.GetRequiredService<RoleManager<IdentityRole>>(),
             services.GetRequiredService<UserManager<ApplicationUser>>());
+        await LinkDemoProfilesAsync(context);
     }
 
     /// <summary>
@@ -61,6 +62,32 @@ public static class DbInitializer
 
         await EnsureAccountAsync(userManager, AdminEmail, AdminPassword, "Administrator", Roles.Admin, Roles.User);
         await EnsureAccountAsync(userManager, DemoUserEmail, DemoUserPassword, "Demo User", Roles.User);
+    }
+
+    /// <summary>
+    /// Group chats need an account linked to a profile (lab 4). The demo accounts act as
+    /// Vadym Herasymenko (admin) and Maria Koval (user), who share two groups.
+    /// </summary>
+    private static async Task LinkDemoProfilesAsync(AppDbContext context)
+    {
+        var links = new Dictionary<string, string>
+        {
+            [AdminEmail] = "vadym.herasymenko@email.com",
+            [DemoUserEmail] = "maria.koval@email.com"
+        };
+
+        foreach (var (accountEmail, profileEmail) in links)
+        {
+            var account = await context.Users.FirstOrDefaultAsync(a => a.Email == accountEmail);
+            var profile = await context.UserProfiles.FirstOrDefaultAsync(p => p.Email == profileEmail);
+            var taken = profile != null && await context.Users.AnyAsync(a => a.ProfileId == profile.Id);
+            if (account is { ProfileId: null } && profile != null && !taken)
+            {
+                account.ProfileId = profile.Id;
+            }
+        }
+
+        await context.SaveChangesAsync();
     }
 
     private static async Task EnsureAccountAsync(
