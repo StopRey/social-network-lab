@@ -23,9 +23,17 @@ public class AgeRangeAttribute : ValidationAttribute, IClientModelValidator
 
     public override bool IsValid(object? value)
     {
-        if (value is not DateTime birthDate)
+        DateTime birthDate;
+        switch (value)
         {
-            return true; // [Required] handles empty values
+            case DateTime dateTime:
+                birthDate = dateTime;
+                break;
+            case DateOnly date: // used by the REST API DTOs
+                birthDate = date.ToDateTime(TimeOnly.MinValue);
+                break;
+            default:
+                return true; // [Required] handles empty values
         }
 
         var today = DateTime.Today;

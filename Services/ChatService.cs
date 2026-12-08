@@ -17,12 +17,15 @@ public class ChatService
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IHubContext<ChatHub> _hub;
+    private readonly ChatPresenceTracker _presence;
 
-    public ChatService(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<ChatHub> hub)
+    public ChatService(AppDbContext context, UserManager<ApplicationUser> userManager, IHubContext<ChatHub> hub,
+        ChatPresenceTracker presence)
     {
         _context = context;
         _userManager = userManager;
         _hub = hub;
+        _presence = presence;
     }
 
     /// <summary>SignalR group that holds every open chat page of one social network group.</summary>
@@ -41,6 +44,23 @@ public class ChatService
             .Where(a => a.Id == accountId)
             .Select(a => a.Profile)
             .FirstOrDefaultAsync();
+    }
+
+    /// <summary>
+    /// Called after a member is removed from a group (MVC page or REST API):
+    /// their open chat pages are dropped from the SignalR group and told to close.
+    /// </summary>
+    public async Task RevokeAccessAsync(int groupId, int profileId)
+    {
+        foreach (var connectionId in _presence.ConnectionsOf(groupId, profileId))
+        {
+            await _hub.Groups.RemoveFromGroupAsync(connectionId, HubGroupName(groupId));
+            await _hub.Clients.Client(connectionId).SendAsync("AccessRevoked");
+            _presence.Leave(connectionId);
+        }
+
+        await _hub.Clients.Group(HubGroupName(groupId))
+            .SendAsync("PresenceChanged", _presence.OnlineProfiles(groupId));
     }
 
     public Task<bool> IsMemberAsync(int groupId, int profileId)

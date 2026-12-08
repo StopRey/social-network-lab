@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SocialNetwork.Data;
 using SocialNetwork.Hubs;
+using Microsoft.OpenApi;
 using SocialNetwork.Models;
+using SocialNetwork.Repositories;
 using SocialNetwork.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -34,6 +36,30 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.HttpOnly = true;
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
+
+    // The REST API answers 401/403 instead of redirecting to the login page.
+    options.Events.OnRedirectToLogin = context =>
+    {
+        if (IsApiRequest(context.Request))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        if (IsApiRequest(context.Request))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        }
+
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
 
 // A locked or deleted account loses its sign-in within a minute.
@@ -54,6 +80,25 @@ builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 64 * 
 builder.Services.AddScoped<ChatService>();
 builder.Services.AddSingleton<ChatPresenceTracker>();
 
+// REST API (lab 5): repositories over EF Core and Swagger UI for trying the endpoints.
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IGroupRepository, GroupRepository>();
+builder.Services.AddScoped<IMembershipRepository, MembershipRepository>();
+builder.Services.AddProblemDetails();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Social Network REST API",
+        Version = "v1",
+        Description = "CRUD operations for users, groups and memberships. "
+            + "GET requests are public; POST, PUT and DELETE need a signed-in account "
+            + "(sign in on the site in the same browser, then use Swagger UI)."
+    });
+    options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, "SocialNetwork.xml"));
+});
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -69,6 +114,13 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
+
+app.UseSwagger();
+app.UseSwaggerUI(options =>
+{
+    options.SwaggerEndpoint("/swagger/v1/swagger.json", "Social Network API v1");
+    options.DocumentTitle = "Social Network API";
+});
 
 app.UseHttpsRedirection();
 app.UseRouting();
@@ -87,3 +139,5 @@ app.MapControllerRoute(
 app.MapHub<ChatHub>("/hubs/chat");
 
 app.Run();
+
+static bool IsApiRequest(HttpRequest request) => request.Path.StartsWithSegments("/api");

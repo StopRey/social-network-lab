@@ -1,9 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using SocialNetwork.Data;
-using SocialNetwork.Hubs;
 using SocialNetwork.Models;
 using SocialNetwork.Services;
 
@@ -14,14 +12,12 @@ namespace SocialNetwork.Controllers;
 public class MembershipsController : Controller
 {
     private readonly AppDbContext _context;
-    private readonly IHubContext<ChatHub> _hub;
-    private readonly ChatPresenceTracker _presence;
+    private readonly ChatService _chat;
 
-    public MembershipsController(AppDbContext context, IHubContext<ChatHub> hub, ChatPresenceTracker presence)
+    public MembershipsController(AppDbContext context, ChatService chat)
     {
         _context = context;
-        _hub = hub;
-        _presence = presence;
+        _chat = chat;
     }
 
     [HttpPost]
@@ -125,15 +121,7 @@ public class MembershipsController : Controller
             await _context.SaveChangesAsync();
 
             // A removed member loses the group chat at once, even with the page still open.
-            foreach (var connectionId in _presence.ConnectionsOf(groupId, userId))
-            {
-                await _hub.Groups.RemoveFromGroupAsync(connectionId, ChatService.HubGroupName(groupId));
-                await _hub.Clients.Client(connectionId).SendAsync("AccessRevoked");
-                _presence.Leave(connectionId);
-            }
-
-            await _hub.Clients.Group(ChatService.HubGroupName(groupId))
-                .SendAsync("PresenceChanged", _presence.OnlineProfiles(groupId));
+            await _chat.RevokeAccessAsync(groupId, userId);
             TempData["Success"] = "User removed from the group.";
         }
 
